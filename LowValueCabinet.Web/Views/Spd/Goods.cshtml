@@ -1,0 +1,112 @@
+@model IEnumerable<LowValueCabinet.Domain.Entities.Inventory.Goods>
+@{
+    ViewData["Title"] = "商品列表";
+    var cursor = ViewBag.Cursor as LowValueCabinet.Domain.Entities.Integration.UpdateCursor;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>商品列表</h4>
+    <div>
+        <form asp-action="SyncGoodsIncremental" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">增量同步</button>
+        </form>
+        <form asp-action="SyncAllGoods" method="post" class="d-inline" onsubmit="return confirm('全量同步可能需要较长时间，确定继续吗？');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-warning">全量同步</button>
+        </form>
+        <a asp-action="Index" class="btn btn-outline-secondary">返回</a>
+    </div>
+</div>
+
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-auto">
+                <input type="text" name="subCode" value="@ViewBag.SubCode" class="form-control" placeholder="商品编码" />
+            </div>
+            <div class="col-auto">
+                <input type="text" name="name" value="@ViewBag.Name" class="form-control" placeholder="商品名称" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-primary">搜索</button>
+            </div>
+            <div class="col-auto ms-auto">
+                <span class="text-muted">最后同步: </span>
+                <strong>@(cursor?.LastSyncAt.ToString("yyyy-MM-dd HH:mm:ss") ?? "从未同步")</strong>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>编码</th>
+                    <th>名称</th>
+                    <th>规格</th>
+                    <th>单位</th>
+                    <th>厂家</th>
+                    <th>单位重量</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td><code>@item.SubCode</code></td>
+                        <td>@item.Name</td>
+                        <td>@item.Spec</td>
+                        <td>@item.Unit</td>
+                        <td>@item.Manufacturer</td>
+                        <td>@item.UnitWeight.ToString("F2") g</td>
+                        <td>
+                            @if (item.IsEnabled)
+                            {
+                                <span class="badge bg-success">启用</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">停用</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (!Model.Any())
+        {
+            <div class="text-center text-muted py-4">
+                暂无商品数据
+            </div>
+        }
+
+        @if (ViewBag.TotalPages > 1)
+        {
+            <nav>
+                <ul class="pagination justify-content-center">
+                    @if (ViewBag.PageIndex > 1)
+                    {
+                        <li class="page-item">
+                            <a class="page-link" asp-action="Goods" asp-route-subCode="@ViewBag.SubCode" asp-route-name="@ViewBag.Name" asp-route-pageIndex="@(ViewBag.PageIndex - 1)">上一页</a>
+                        </li>
+                    }
+                    <li class="page-item disabled">
+                        <span class="page-link">@ViewBag.PageIndex / @ViewBag.TotalPages (共 @ViewBag.TotalCount 条)</span>
+                    </li>
+                    @if (ViewBag.PageIndex < ViewBag.TotalPages)
+                    {
+                        <li class="page-item">
+                            <a class="page-link" asp-action="Goods" asp-route-subCode="@ViewBag.SubCode" asp-route-name="@ViewBag.Name" asp-route-pageIndex="@(ViewBag.PageIndex + 1)">下一页</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>

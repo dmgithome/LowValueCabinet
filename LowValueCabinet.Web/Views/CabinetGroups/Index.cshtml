@@ -1,0 +1,139 @@
+@model LowValueCabinet.Domain.Common.PagedResult<LowValueCabinet.Domain.Entities.Inventory.CabinetGroup>
+@{
+    ViewData["Title"] = "货架组管理";
+}
+
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="page-title">货架组管理</h1>
+        <p class="page-subtitle">管理科室级别的货架集合，绑定 SPD 仓库</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>新增货架组
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        @if (Model.Items.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th>名称</th>
+                            <th>编码</th>
+                            <th>绑定仓库</th>
+                            <th>科室</th>
+                            <th>位置</th>
+                            <th style="width: 80px;">状态</th>
+                            <th style="width: 200px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td><code>@item.Id</code></td>
+                                <td>
+                                    <strong>@item.Name</strong>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.Code))
+                                    {
+                                        <code>@item.Code</code>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.BindRepName))
+                                    {
+                                        <span class="badge bg-info">
+                                            <i class="bi bi-link-45deg me-1"></i>@item.BindRepName
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning">未绑定</span>
+                                    }
+                                </td>
+                                <td>@(item.DepName ?? "-")</td>
+                                <td>@(item.Location ?? "-")</td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success">启用</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">停用</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-primary" title="编辑">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a asp-controller="Cabinets" asp-action="Index" asp-route-cabinetGroupId="@item.Id" class="btn btn-outline-info" title="查看货柜">
+                                            <i class="bi bi-inbox"></i>
+                                        </a>
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('确定删除此货架组吗？删除后无法恢复！');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-outline-danger" title="删除">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <div class="card-footer">
+                    <nav>
+                        <ul class="pagination justify-content-center mb-0">
+                            @if (Model.HasPreviousPage)
+                            {
+                                <li class="page-item">
+                                    <a class="page-link" asp-action="Index" asp-route-pageIndex="@(Model.PageIndex - 1)">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </a>
+                                </li>
+                            }
+                            <li class="page-item disabled">
+                                <span class="page-link">@Model.PageIndex / @Model.TotalPages（共 @Model.TotalCount 条）</span>
+                            </li>
+                            @if (Model.HasNextPage)
+                            {
+                                <li class="page-item">
+                                    <a class="page-link" asp-action="Index" asp-route-pageIndex="@(Model.PageIndex + 1)">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </nav>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">
+                <i class="bi bi-grid-3x3-gap"></i>
+                <h5>暂无货架组</h5>
+                <p>点击上方"新增货架组"按钮创建第一个货架组</p>
+                <a asp-action="Create" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i>新增货架组
+                </a>
+            </div>
+        }
+    </div>
+</div>

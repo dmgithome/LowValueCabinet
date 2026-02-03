@@ -1,0 +1,184 @@
+@using LowValueCabinet.Domain.Common
+@using LowValueCabinet.Domain.Entities.Apply
+@using LowValueCabinet.Domain.Enums
+@using LowValueCabinet.Application.Interfaces
+@model PagedResult<ApplyOrder>
+
+@{
+    ViewData["Title"] = "申领管理";
+    var filter = ViewBag.CurrentFilter as ApplyOrderFilter;
+    var cabinetGroups = ViewBag.CabinetGroups as IEnumerable<dynamic>;
+    var currentPage = (int)ViewBag.CurrentPage;
+}
+
+<div class="container-fluid">
+    <h2 class="mb-4">申领管理</h2>
+
+
+    <!-- 筛选条件 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">货架组</label>
+                    <select name="cabinetGroupId" class="form-select">
+                        <option value="">全部</option>
+                        @if (cabinetGroups != null)
+                        {
+                            foreach (var group in cabinetGroups)
+                            {
+                                <option value="@group.Id" selected="@(filter?.CabinetGroupId == group.Id)">@group.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">状态</label>
+                    <select name="state" class="form-select">
+                        <option value="">全部</option>
+                        <option value="@((int)ApplyOrderState.Pending)" selected="@(filter?.State == ApplyOrderState.Pending)">待提交</option>
+                        <option value="@((int)ApplyOrderState.Submitted)" selected="@(filter?.State == ApplyOrderState.Submitted)">已提交</option>
+                        <option value="@((int)ApplyOrderState.Failed)" selected="@(filter?.State == ApplyOrderState.Failed)">失败</option>
+                        <option value="@((int)ApplyOrderState.Completed)" selected="@(filter?.State == ApplyOrderState.Completed)">已完成</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">开始日期</label>
+                    <input type="date" name="startDate" class="form-control" value="@filter?.StartDate?.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">结束日期</label>
+                    <input type="date" name="endDate" class="form-control" value="@filter?.EndDate?.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">查询</button>
+                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary">重置</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h5 class="card-title">总计</h5>
+                    <h3>@Model.TotalCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning bg-opacity-25">
+                <div class="card-body text-center">
+                    <h5 class="card-title">待提交</h5>
+                    <h3>@Model.Items.Count(o => o.State == ApplyOrderState.Pending)</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info bg-opacity-25">
+                <div class="card-body text-center">
+                    <h5 class="card-title">已提交</h5>
+                    <h3>@Model.Items.Count(o => o.State == ApplyOrderState.Submitted)</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-danger bg-opacity-25">
+                <div class="card-body text-center">
+                    <h5 class="card-title">失败</h5>
+                    <h3>@Model.Items.Count(o => o.State == ApplyOrderState.Failed)</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 申领单列表 -->
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>申领单号</th>
+                        <th>货架组</th>
+                        <th>状态</th>
+                        <th>SPD单号</th>
+                        <th>明细数</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <a href="@Url.Action("Details", new { id = order.Id })">@order.Code</a>
+                            </td>
+                            <td>@order.CabinetGroupId</td>
+                            <td>
+                                @switch (order.State)
+                                {
+                                    case ApplyOrderState.Pending:
+                                        <span class="badge bg-warning">待提交</span>
+                                        break;
+                                    case ApplyOrderState.Submitted:
+                                        <span class="badge bg-info">已提交</span>
+                                        break;
+                                    case ApplyOrderState.Failed:
+                                        <span class="badge bg-danger">失败</span>
+                                        break;
+                                    case ApplyOrderState.Completed:
+                                        <span class="badge bg-success">已完成</span>
+                                        break;
+                                }
+                            </td>
+                            <td>@(order.SpdOrderId ?? "-")</td>
+                            <td>@order.Items.Count</td>
+                            <td>@order.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <a href="@Url.Action("Details", new { id = order.Id })" class="btn btn-sm btn-outline-primary">详情</a>
+                                @if (order.State == ApplyOrderState.Failed)
+                                {
+                                    <form method="post" asp-action="Retry" asp-route-id="@order.Id" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-warning">重试</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (!Model.Items.Any())
+            {
+                <div class="text-center text-muted py-4">
+                    暂无申领单数据
+                </div>
+            }
+
+            <!-- 分页 -->
+            @if (Model.TotalPages > 1)
+            {
+                <nav>
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@Url.Action("Index", new { page = currentPage - 1, cabinetGroupId = filter?.CabinetGroupId, state = filter?.State })">上一页</a>
+                        </li>
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == currentPage ? "active" : "")">
+                                <a class="page-link" href="@Url.Action("Index", new { page = i, cabinetGroupId = filter?.CabinetGroupId, state = filter?.State })">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(currentPage >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@Url.Action("Index", new { page = currentPage + 1, cabinetGroupId = filter?.CabinetGroupId, state = filter?.State })">下一页</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>

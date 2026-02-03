@@ -1,0 +1,68 @@
+@model LowValueCabinet.Web.Models.CabinetGroupEditViewModel
+@{
+    ViewData["Title"] = "编辑货架组";
+}
+
+<div class="page-header">
+    <h1 class="page-title">编辑货架组</h1>
+    <p class="page-subtitle">修改货架组信息和 SPD 仓库绑定</p>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Edit" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="CabinetGroup.Id" />
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.Name" class="form-label">名称 <span class="text-danger">*</span></label>
+                    <input asp-for="CabinetGroup.Name" class="form-control" required />
+                    <span asp-validation-for="CabinetGroup.Name" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.Code" class="form-label">编码</label>
+                    <input asp-for="CabinetGroup.Code" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.DepName" class="form-label">科室名称</label>
+                    <input asp-for="CabinetGroup.DepName" class="form-control" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.DepLocation" class="form-label">科室位置</label>
+                    <input asp-for="CabinetGroup.DepLocation" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.Location" class="form-label">货架位置</label>
+                    <input asp-for="CabinetGroup.Location" class="form-control" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="CabinetGroup.RpId" class="form-label">绑定 SPD 仓库</label>
+                    <select asp-for="CabinetGroup.RpId" asp-items="Model.RepositoryList" class="form-select">
+                    </select>
+                    <small class="text-muted">选择此货架组对应的 SPD 仓库，用于申领单提交</small>
+                </div>
+            </div>
+
+            <div class="mb-3 form-check">
+                <input asp-for="CabinetGroup.IsActive" class="form-check-input" />
+                <label asp-for="CabinetGroup.IsActive" class="form-check-label">启用</label>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>保存
+                </button>
+                <a asp-action="Index" class="btn btn-secondary">
+                    <i class="bi bi-x-lg me-1"></i>取消
+                </a>
+            </div>
+        </form>
+    </div>
+</div>

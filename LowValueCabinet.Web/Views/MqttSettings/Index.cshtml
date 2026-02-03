@@ -1,0 +1,336 @@
+@using LowValueCabinet.Web.Controllers
+@using LowValueCabinet.Domain.Entities.Settings
+@using LowValueCabinet.Application.Interfaces
+@model MqttSettingsViewModel
+
+@{
+    ViewData["Title"] = "MQTT 配置";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">MQTT 配置</h2>
+        <div>
+            <form method="post" asp-action="Reconnect" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-warning">
+                    <i class="bi bi-arrow-clockwise"></i> 重新连接
+                </button>
+            </form>
+            <button type="button" class="btn btn-outline-secondary ms-2" onclick="refreshStatus()">
+                <i class="bi bi-arrow-repeat"></i> 刷新状态
+            </button>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card @(Model.Status.LocalConnected ? "border-success" : "border-danger") mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>本地 MQTT Broker</span>
+                    <span id="localStatus" class="badge @(Model.Status.LocalConnected ? "bg-success" : "bg-danger")">
+                        @(Model.Status.LocalConnected ? "运行中" : "未运行")
+                    </span>
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(Model.Status.LocalError))
+                    {
+                        <div class="alert alert-danger py-2 mb-3" id="localError">
+                            @Model.Status.LocalError
+                        </div>
+                    }
+                    <p class="text-muted mb-2">本地 MQTT 服务使用固定配置：</p>
+                    <ul class="list-unstyled mb-0">
+                        <li><strong>端口：</strong>@Model.Settings.LocalPort</li>
+                        <li><strong>认证：</strong>无</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card @(Model.Status.CentralEnabled ? (Model.Status.CentralConnected ? "border-success" : "border-danger") : "border-secondary")">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>中央路由（多工控机模式）</span>
+                    @if (Model.Status.CentralEnabled)
+                    {
+                        <span id="centralStatus" class="badge @(Model.Status.CentralConnected ? "bg-success" : "bg-danger")">
+                            @(Model.Status.CentralConnected ? "已连接" : "未连接")
+                        </span>
+                    }
+                    else
+                    {
+                        <span id="centralStatus" class="badge bg-secondary">未启用</span>
+                    }
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrEmpty(Model.Status.CentralError))
+                    {
+                        <div class="alert alert-danger py-2 mb-3" id="centralError">
+                            @Model.Status.CentralError
+                        </div>
+                    }
+                    <form method="post" asp-action="SaveCentral">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="centralEnabled" name="centralEnabled"
+                                       value="true" @(Model.Settings.CentralEnabled ? "checked" : "") />
+                                <label class="form-check-label" for="centralEnabled">启用中央路由</label>
+                            </div>
+                            <small class="text-muted">启用后，本工控机将连接到中央 Broker，支持跨工控机的货架路由</small>
+                        </div>
+
+                        <div id="centralSettings" style="@(Model.Settings.CentralEnabled ? "" : "display:none")">
+                            <hr />
+                            <h6 class="text-muted mb-3">中央 Broker 连接</h6>
+
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="mb-3">
+                                        <label class="form-label">中央 Broker 地址 <span class="text-danger">*</span></label>
+                                        <input type="text" name="centralHost" class="form-control"
+                                               value="@Model.Settings.CentralHost" placeholder="如 192.168.1.100" required />
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">MQTT 端口</label>
+                                        <input type="number" name="centralPort" class="form-control"
+                                               value="@Model.Settings.CentralPort" min="1" max="65535" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="mb-3">
+                                        <label class="form-label">中央路由 API 地址</label>
+                                        <input type="text" name="centralApiHost" class="form-control"
+                                               value="@Model.CentralApiHost" placeholder="如 192.168.1.101（可与 Broker 不同）" />
+                                        <small class="text-muted">CentralRouter 的 HTTP 服务地址（可与中央 Broker 不一致）</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">中央路由 API 端口</label>
+                                        <input type="number" name="centralApiPort" class="form-control"
+                                               value="@Model.CentralApiPort" min="1" max="65535" />
+                                        <small class="text-muted">CentralRouter 的 HTTP 端口（默认 5001）</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">用户名（可选）</label>
+                                        <input type="text" name="centralUsername" class="form-control"
+                                               value="@Model.Settings.CentralUsername" placeholder="留空表示无认证" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">密码（可选）</label>
+                                        <input type="password" name="centralPassword" class="form-control"
+                                               value="@Model.Settings.CentralPassword" placeholder="留空表示无认证" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr />
+                            <h6 class="text-muted mb-3">本机标识</h6>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">本机 IP <span class="text-danger">*</span></label>
+                                        @if (Model.LocalIpv4Options.Any())
+                                        {
+                                            <select name="localHostIp" id="localHostIp" class="form-select" required>
+                                                <option value="">-- 选择网口 IP --</option>
+                                                @foreach (var opt in Model.LocalIpv4Options)
+                                                {
+                                                    var selectedIp = Model.Settings.LocalHostIp ?? Model.DetectedLocalIp;
+                                                    var isSelected = selectedIp == opt.Ip;
+                                                    if (isSelected)
+                                                    {
+                                                        <option value="@opt.Ip" data-nodeid="@opt.NodeId" selected>
+                                                            @opt.Ip (@opt.InterfaceName)
+                                                        </option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="@opt.Ip" data-nodeid="@opt.NodeId">
+                                                            @opt.Ip (@opt.InterfaceName)
+                                                        </option>
+                                                    }
+                                                }
+                                            </select>
+                                            <small class="text-muted">
+                                                节点标识使用所选网口的 MAC（NodeId）：
+                                            </small>
+                                            <input type="text" id="localNodeId" class="form-control mt-2"
+                                                   value="@Model.SelectedNodeId" readonly />
+                                        }
+                                        else
+                                        {
+                                            <div class="input-group">
+                                                <input type="text" name="localHostIp" id="localHostIp" class="form-control"
+                                                       value="@(Model.Settings.LocalHostIp ?? Model.DetectedLocalIp)" placeholder="如 192.168.1.10" required />
+                                                <button type="button" class="btn btn-outline-secondary" onclick="detectLocalIp()">
+                                                    <i class="bi bi-arrow-repeat"></i> 自动检测
+                                                </button>
+                                            </div>
+                                            <small class="text-muted">用于路由表注册，节点标识将取该 IP 对应网口的 MAC</small>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">本机名称 <span class="text-danger">*</span></label>
+                                        @if (Model.CabinetGroups.Any())
+                                        {
+                                            <select name="localHostName" class="form-select" required>
+                                                <option value="">-- 选择货柜组 --</option>
+                                                @foreach (var group in Model.CabinetGroups)
+                                                {
+                                                    var isSelected = Model.Settings.LocalHostName == group.Name;
+                                                    if (isSelected)
+                                                    {
+                                                        <option value="@group.Name" selected>@group.Name</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="@group.Name">@group.Name</option>
+                                                    }
+                                                }
+                                            </select>
+                                            <small class="text-muted">从已有货柜组中选择</small>
+                                        }
+                                        else
+                                        {
+                                            <input type="text" name="localHostName" class="form-control"
+                                                   value="@Model.Settings.LocalHostName" placeholder="如 手术室A" required />
+                                            <small class="text-muted">暂无货柜组，请手动输入</small>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr />
+                            <h6 class="text-muted mb-3">高级配置</h6>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">路由同步间隔（秒）</label>
+                                        <input type="number" name="syncIntervalSeconds" class="form-control"
+                                               value="@Model.Settings.SyncIntervalSeconds" min="10" max="3600" />
+                                        <small class="text-muted">从中央服务器同步路由表的间隔</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label class="form-label">断线重连间隔（秒）</label>
+                                        <input type="number" name="reconnectIntervalSeconds" class="form-control"
+                                               value="@Model.Settings.ReconnectIntervalSeconds" min="1" max="300" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> 保存配置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('centralEnabled').addEventListener('change', function() {
+            document.getElementById('centralSettings').style.display = this.checked ? 'block' : 'none';
+        });
+
+        function updateNodeId() {
+            var ipEl = document.getElementById('localHostIp');
+            var nodeIdEl = document.getElementById('localNodeId');
+            if (!ipEl || !nodeIdEl) return;
+
+            var selected = ipEl.options ? ipEl.options[ipEl.selectedIndex] : null;
+            var nodeId = selected && selected.dataset ? selected.dataset.nodeid : '';
+            nodeIdEl.value = nodeId || '';
+        }
+
+        var ipSelect = document.getElementById('localHostIp');
+        if (ipSelect && ipSelect.tagName === 'SELECT') {
+            ipSelect.addEventListener('change', updateNodeId);
+            updateNodeId();
+        }
+
+        function detectLocalIp() {
+            fetch('@Url.Action("GetLocalIp")')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.ip) {
+                        var el = document.getElementById('localHostIp');
+                        if (!el) return;
+
+                        if (el.tagName === 'SELECT') {
+                            el.value = data.ip;
+                            updateNodeId();
+                        } else {
+                            el.value = data.ip;
+                        }
+                    } else {
+                        alert('无法自动检测本机 IP');
+                    }
+                })
+                .catch(err => {
+                    console.error('检测 IP 失败:', err);
+                    alert('检测失败');
+                });
+        }
+
+        function refreshStatus() {
+            fetch('@Url.Action("GetStatus")')
+                .then(response => response.json())
+                .then(data => {
+                    var localBadge = document.getElementById('localStatus');
+                    localBadge.className = 'badge ' + (data.localConnected ? 'bg-success' : 'bg-danger');
+                    localBadge.textContent = data.localConnected ? '运行中' : '未运行';
+
+                    var centralBadge = document.getElementById('centralStatus');
+                    if (data.centralEnabled) {
+                        centralBadge.className = 'badge ' + (data.centralConnected ? 'bg-success' : 'bg-danger');
+                        centralBadge.textContent = data.centralConnected ? '已连接' : '未连接';
+                    } else {
+                        centralBadge.className = 'badge bg-secondary';
+                        centralBadge.textContent = '未启用';
+                    }
+
+                    var localError = document.getElementById('localError');
+                    if (localError) {
+                        localError.style.display = data.localError ? 'block' : 'none';
+                        if (data.localError) localError.textContent = data.localError;
+                    }
+
+                    var centralError = document.getElementById('centralError');
+                    if (centralError) {
+                        centralError.style.display = data.centralError ? 'block' : 'none';
+                        if (data.centralError) centralError.textContent = data.centralError;
+                    }
+                })
+                .catch(err => console.error('刷新状态失败:', err));
+        }
+
+        setInterval(refreshStatus, 5000);
+    </script>
+}

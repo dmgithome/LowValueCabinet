@@ -1,0 +1,194 @@
+@using LowValueCabinet.Domain.Entities.Apply
+@using LowValueCabinet.Domain.Enums
+@model ApplyOrder
+
+@{
+    ViewData["Title"] = $"申领单详情 - {Model.Code}";
+    var cabinetGroupName = ViewBag.CabinetGroupName as string;
+}
+
+<div class="container-fluid">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="@Url.Action("Index")">申领管理</a></li>
+            <li class="breadcrumb-item active">@Model.Code</li>
+        </ol>
+    </nav>
+
+
+    <div class="row">
+        <!-- 基本信息 -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">基本信息</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">申领单号</dt>
+                        <dd class="col-sm-8">@Model.Code</dd>
+
+                        <dt class="col-sm-4">货架组</dt>
+                        <dd class="col-sm-8">@cabinetGroupName</dd>
+
+                        <dt class="col-sm-4">状态</dt>
+                        <dd class="col-sm-8">
+                            @switch (Model.State)
+                            {
+                                case ApplyOrderState.Pending:
+                                    <span class="badge bg-warning">待提交</span>
+                                    break;
+                                case ApplyOrderState.Submitted:
+                                    <span class="badge bg-info">已提交</span>
+                                    break;
+                                case ApplyOrderState.Failed:
+                                    <span class="badge bg-danger">失败</span>
+                                    break;
+                                case ApplyOrderState.Completed:
+                                    <span class="badge bg-success">已完成</span>
+                                    break;
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4">SPD单号</dt>
+                        <dd class="col-sm-8">@(Model.SpdOrderId ?? "-")</dd>
+
+                        <dt class="col-sm-4">创建时间</dt>
+                        <dd class="col-sm-8">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                        <dt class="col-sm-4">更新时间</dt>
+                        <dd class="col-sm-8">@Model.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                        @if (!string.IsNullOrEmpty(Model.Comment))
+                        {
+                            <dt class="col-sm-4">备注</dt>
+                            <dd class="col-sm-8">@Model.Comment</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(Model.FailReason))
+                        {
+                            <dt class="col-sm-4">失败原因</dt>
+                            <dd class="col-sm-8 text-danger">@Model.FailReason</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">操作</h5>
+                </div>
+                <div class="card-body">
+                    @if (Model.State == ApplyOrderState.Failed)
+                    {
+                        <form method="post" asp-action="Retry" asp-route-id="@Model.Id" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-warning me-2">重试提交</button>
+                        </form>
+                    }
+
+                    @if (Model.State == ApplyOrderState.Submitted)
+                    {
+                        <form method="post" asp-action="MarkCompleted" asp-route-id="@Model.Id" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-success me-2">标记完成</button>
+                        </form>
+                    }
+
+                    @if (Model.State == ApplyOrderState.Pending || Model.State == ApplyOrderState.Failed)
+                    {
+                        <form method="post" asp-action="Cancel" asp-route-id="@Model.Id" class="d-inline"
+                              onsubmit="return confirm('确定要取消此申领单吗？');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-danger">取消申领</button>
+                        </form>
+                    }
+
+                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary">返回列表</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 申领明细 -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">申领明细 (@Model.Items.Count 项)</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>商品编码</th>
+                                <th>商品名称</th>
+                                <th>申领数量</th>
+                                <th>申领状态</th>
+                                <th>补货状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                <tr>
+                                    <td>@item.SubCode</td>
+                                    <td>@item.GoodsName</td>
+                                    <td>@item.Quantity</td>
+                                    <td>
+                                        @switch (item.ApplyState)
+                                        {
+                                            case ApplyItemState.NotApplied:
+                                                <span class="badge bg-secondary">未申领</span>
+                                                break;
+                                            case ApplyItemState.Applied:
+                                                <span class="badge bg-info">已申领</span>
+                                                break;
+                                            case ApplyItemState.Completed:
+                                                <span class="badge bg-success">已完成</span>
+                                                break;
+                                            case ApplyItemState.Failed:
+                                                <span class="badge bg-danger">失败</span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td>
+                                        @switch (item.AlarmState)
+                                        {
+                                            case AlarmStateEnum.Shortage:
+                                                <span class="badge bg-warning">缺货中</span>
+                                                break;
+                                            case AlarmStateEnum.Replenished:
+                                                <span class="badge bg-success">已补货</span>
+                                                break;
+                                            case AlarmStateEnum.Invalid:
+                                                <span class="badge bg-secondary">无效</span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (item.AlarmState == AlarmStateEnum.Shortage && item.ApplyState == ApplyItemState.Applied)
+                                        {
+                                            <form method="post" asp-action="MarkItemReplenished"
+                                                  asp-route-orderId="@Model.Id" asp-route-itemId="@item.Id" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-success">标记已补货</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (!Model.Items.Any())
+                    {
+                        <div class="text-center text-muted py-4">
+                            暂无申领明细
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

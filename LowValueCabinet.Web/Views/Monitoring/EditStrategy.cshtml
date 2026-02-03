@@ -1,0 +1,47 @@
+@model LowValueCabinet.Domain.Entities.Monitoring.MonitoringStrategy
+@{
+    ViewData["Title"] = "编辑监控策略";
+}
+
+<h4>编辑监控策略</h4>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="EditStrategy" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="cabinetGroupId" value="@Model.CabinetGroupId" />
+                    <input type="hidden" name="subCode" value="@Model.SubCode" />
+
+                    <div class="mb-3">
+                        <label class="form-label">货架组 ID</label>
+                        <input value="@Model.CabinetGroupId" class="form-control" readonly />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">商品编码</label>
+                        <input value="@Model.SubCode" class="form-control" readonly />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="warningLine" class="form-label">预警线 *</label>
+                        <input type="number" name="warningLine" value="@Model.WarningLine" class="form-control" required min="1" />
+                        <small class="text-muted">当库存低于此值时触发预警</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="severeShortageLine" class="form-label">严重缺货线 *</label>
+                        <input type="number" name="severeShortageLine" value="@Model.SevereShortageLine" class="form-control" required min="0" />
+                        <small class="text-muted">当库存低于此值时标记为严重缺货</small>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a asp-action="Details" asp-route-cabinetGroupId="@Model.CabinetGroupId" asp-route-subCode="@Model.SubCode" class="btn btn-secondary">取消</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,196 @@
+@model LowValueCabinet.Domain.Entities.Monitoring.MonitoringItem
+@using LowValueCabinet.Domain.Enums
+@{
+    ViewData["Title"] = "监控详情";
+    var strategy = ViewBag.Strategy as LowValueCabinet.Domain.Entities.Monitoring.MonitoringStrategy;
+    var logs = ViewBag.Logs as IEnumerable<LowValueCabinet.Domain.Entities.Monitoring.MonitoringStateLog>;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>监控详情</h4>
+    <a asp-action="Index" class="btn btn-outline-secondary">返回列表</a>
+</div>
+
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>基本信息</strong>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">货架组 ID</dt>
+                    <dd class="col-sm-8">@Model.CabinetGroupId</dd>
+
+                    <dt class="col-sm-4">商品编码</dt>
+                    <dd class="col-sm-8"><code>@Model.SubCode</code></dd>
+
+                    <dt class="col-sm-4">当前库存</dt>
+                    <dd class="col-sm-8">
+                        <span class="fw-bold @(Model.Severity == Severity.SevereShortage ? "text-danger" : Model.Severity == Severity.Warning ? "text-warning" : "text-success")">
+                            @Model.CurrentTotal
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-4">生命周期状态</dt>
+                    <dd class="col-sm-8">
+                        @switch (Model.LifecycleState)
+                        {
+                            case LifecycleState.Normal:
+                                <span class="badge bg-success">正常</span>
+                                break;
+                            case LifecycleState.WarningPendingApply:
+                                <span class="badge bg-warning text-dark">预警待申领</span>
+                                break;
+                            case LifecycleState.WaitingReplenish:
+                                <span class="badge bg-info">等待补货</span>
+                                break;
+                            case LifecycleState.Replenished:
+                                <span class="badge bg-primary">已补货</span>
+                                break;
+                            case LifecycleState.ApplyFailed:
+                                <span class="badge bg-danger">申领失败</span>
+                                break;
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4">严重程度</dt>
+                    <dd class="col-sm-8">
+                        @switch (Model.Severity)
+                        {
+                            case Severity.Normal:
+                                <span class="badge bg-success">正常</span>
+                                break;
+                            case Severity.Warning:
+                                <span class="badge bg-warning text-dark">预警</span>
+                                break;
+                            case Severity.SevereShortage:
+                                <span class="badge bg-danger">严重缺货</span>
+                                break;
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4">入池时间</dt>
+                    <dd class="col-sm-8">@Model.EnterPoolAt?.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                    <dt class="col-sm-4">最后状态变更</dt>
+                    <dd class="col-sm-8">@Model.LastStateChangedAt.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                    @if (Model.LastApplyAt.HasValue)
+                    {
+                        <dt class="col-sm-4">最后申领时间</dt>
+                        <dd class="col-sm-8">
+                            @Model.LastApplyAt?.ToString("yyyy-MM-dd HH:mm:ss")
+                            <span class="badge bg-secondary">@(Model.LastApplyType == 1 ? "自动" : "手动")</span>
+                        </dd>
+                    }
+
+                    @if (Model.LastReplenishedAt.HasValue)
+                    {
+                        <dt class="col-sm-4">最后补货时间</dt>
+                        <dd class="col-sm-8">@Model.LastReplenishedAt?.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>监控策略</strong>
+                <a asp-action="EditStrategy" asp-route-cabinetGroupId="@Model.CabinetGroupId" asp-route-subCode="@Model.SubCode" class="btn btn-sm btn-outline-primary">编辑</a>
+            </div>
+            <div class="card-body">
+                @if (strategy != null)
+                {
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">预警线</dt>
+                        <dd class="col-sm-7">@strategy.WarningLine</dd>
+
+                        <dt class="col-sm-5">严重缺货线</dt>
+                        <dd class="col-sm-7">@strategy.SevereShortageLine</dd>
+
+                        <dt class="col-sm-5">启用预警</dt>
+                        <dd class="col-sm-7">@(strategy.IsWarningEnabled ? "是" : "否")</dd>
+
+                        <dt class="col-sm-5">启用自动申领</dt>
+                        <dd class="col-sm-7">@(strategy.IsAutoApplyEnabled ? "是" : "否")</dd>
+
+                        <dt class="col-sm-5">自动申领冷却</dt>
+                        <dd class="col-sm-7">@strategy.AutoApplyCooldownMinutes 分钟</dd>
+                    </dl>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <strong>操作</strong>
+            </div>
+            <div class="card-body">
+                <div class="d-flex gap-2">
+                    @if (Model.LifecycleState == LifecycleState.ApplyFailed)
+                    {
+                        <form asp-action="RetryApply" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="cabinetGroupId" value="@Model.CabinetGroupId" />
+                            <input type="hidden" name="subCode" value="@Model.SubCode" />
+                            <button type="submit" class="btn btn-warning">重试申领</button>
+                        </form>
+                    }
+
+                    @if (Model.LifecycleState == LifecycleState.Replenished)
+                    {
+                        <form asp-action="CloseCycle" method="post" class="d-inline" onsubmit="return confirm('确定关闭此补货周期吗？');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="cabinetGroupId" value="@Model.CabinetGroupId" />
+                            <input type="hidden" name="subCode" value="@Model.SubCode" />
+                            <button type="submit" class="btn btn-success">关闭周期</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <strong>状态变更日志</strong>
+            </div>
+            <div class="card-body">
+                @if (logs != null && logs.Any())
+                {
+                    <div class="timeline">
+                        @foreach (var log in logs)
+                        {
+                            <div class="timeline-item mb-3 pb-3 border-bottom">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        @if (log.OldState.HasValue)
+                                        {
+                                            <span class="badge bg-secondary">@log.OldState</span>
+                                            <span>→</span>
+                                        }
+                                        <span class="badge @(log.NewState == LifecycleState.Normal ? "bg-success" : log.NewState == LifecycleState.ApplyFailed ? "bg-danger" : "bg-primary")">@log.NewState</span>
+                                    </div>
+                                    <small class="text-muted">@log.OccurredAt.ToString("MM-dd HH:mm:ss")</small>
+                                </div>
+                                @if (!string.IsNullOrEmpty(log.Reason))
+                                {
+                                    <div class="mt-1 text-muted small">@log.Reason</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-3">
+                        暂无状态变更记录
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

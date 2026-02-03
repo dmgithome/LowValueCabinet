@@ -1,0 +1,293 @@
+@using LowValueCabinet.Infrastructure.Data
+@using LowValueCabinet.Domain.Enums
+@inject AppDbContext DbContext
+@{
+    ViewData["Title"] = "仪表盘";
+
+    // 获取统计数据
+    var cabinetGroupCount = await DbContext.CabinetGroups.CountAsync();
+    var cabinetCount = await DbContext.Cabinets.CountAsync();
+    var weightCount = await DbContext.Weights.CountAsync();
+    var goodsCount = await DbContext.Goods.CountAsync();
+    var applyOrderCount = await DbContext.ApplyOrders.CountAsync();
+    var pendingApplyCount = await DbContext.ApplyOrders.CountAsync(a => a.State == ApplyOrderState.Pending);
+    var alertCount = await DbContext.MonitoringItems.CountAsync(m => m.Severity != Severity.Normal);
+    var enabledWeightCount = await DbContext.Weights.CountAsync(w => w.State);
+}
+
+<div class="page-header">
+    <h1 class="page-title">仪表盘</h1>
+    <p class="page-subtitle">欢迎使用低值货架管理系统，这里是系统运行状态概览</p>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <a href="/CabinetGroups" class="stat-card primary clickable">
+            <div class="stat-icon">
+                <i class="bi bi-grid-3x3-gap"></i>
+            </div>
+            <div class="stat-value">@cabinetGroupCount</div>
+            <div class="stat-label">货架组</div>
+            <div class="stat-change">
+                <i class="bi bi-inbox"></i> @cabinetCount 个货柜
+            </div>
+        </a>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <a href="/Weights" class="stat-card success clickable">
+            <div class="stat-icon">
+                <i class="bi bi-geo-alt"></i>
+            </div>
+            <div class="stat-value">@weightCount</div>
+            <div class="stat-label">货位总数</div>
+            <div class="stat-change">
+                <i class="bi bi-check-circle"></i> @enabledWeightCount 个启用
+            </div>
+        </a>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <a href="/Monitoring" class="stat-card warning clickable">
+            <div class="stat-icon">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <div class="stat-value">@alertCount</div>
+            <div class="stat-label">库存预警</div>
+            <div class="stat-change">
+                <i class="bi bi-file-earmark-text"></i> @pendingApplyCount 待处理申领
+            </div>
+        </a>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <a href="/Spd/Goods" class="stat-card info clickable">
+            <div class="stat-icon">
+                <i class="bi bi-box-seam"></i>
+            </div>
+            <div class="stat-value">@goodsCount</div>
+            <div class="stat-label">商品种类</div>
+            <div class="stat-change">
+                <i class="bi bi-arrow-repeat"></i> 已同步 SPD
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 快捷操作 -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center">
+                <i class="bi bi-lightning-charge text-warning me-2"></i>
+                快捷操作
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <a href="/CabinetGroups/Create" class="btn btn-secondary w-100 py-3">
+                            <i class="bi bi-plus-circle d-block mb-2" style="font-size: 1.25rem;"></i>
+                            新建货架组
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Cabinets/Create" class="btn btn-secondary w-100 py-3">
+                            <i class="bi bi-inbox d-block mb-2" style="font-size: 1.25rem;"></i>
+                            新建货柜
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Spd/Goods" class="btn btn-secondary w-100 py-3">
+                            <i class="bi bi-arrow-repeat d-block mb-2" style="font-size: 1.25rem;"></i>
+                            同步商品
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="/Monitoring" class="btn btn-secondary w-100 py-3">
+                            <i class="bi bi-activity d-block mb-2" style="font-size: 1.25rem;"></i>
+                            查看预警
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统状态 -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center">
+                <i class="bi bi-heart-pulse text-danger me-2"></i>
+                系统状态
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
+                    <div class="me-3">
+                        <span class="badge bg-success badge-status">运行中</span>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">MQTT 服务</div>
+                        <small class="text-muted">端口 1883</small>
+                    </div>
+                    <i class="bi bi-check-circle text-success fs-4"></i>
+                </div>
+                <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
+                    <div class="me-3">
+                        <span class="badge bg-success badge-status">正常</span>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">数据库连接</div>
+                        <small class="text-muted">SQLite</small>
+                    </div>
+                    <i class="bi bi-check-circle text-success fs-4"></i>
+                </div>
+                <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
+                    <div class="me-3">
+                        @if (goodsCount > 0)
+                        {
+                            <span class="badge bg-success badge-status">已配置</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning badge-status">待配置</span>
+                        }
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">SPD 集成</div>
+                        <small class="text-muted">@goodsCount 个商品已同步</small>
+                    </div>
+                    @if (goodsCount > 0)
+                    {
+                        <i class="bi bi-check-circle text-success fs-4"></i>
+                    }
+                    else
+                    {
+                        <i class="bi bi-exclamation-circle text-warning fs-4"></i>
+                    }
+                </div>
+                <div class="d-flex align-items-center">
+                    <div class="me-3">
+                        @if (cabinetGroupCount > 0)
+                        {
+                            <span class="badge bg-success badge-status">已配置</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning badge-status">待配置</span>
+                        }
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">货架配置</div>
+                        <small class="text-muted">@cabinetGroupCount 组 / @cabinetCount 柜 / @weightCount 位</small>
+                    </div>
+                    @if (cabinetGroupCount > 0)
+                    {
+                        <i class="bi bi-check-circle text-success fs-4"></i>
+                    }
+                    else
+                    {
+                        <i class="bi bi-exclamation-circle text-warning fs-4"></i>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 最近申领单 -->
+<div class="row g-4 mt-2">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div>
+                    <i class="bi bi-file-earmark-text text-primary me-2"></i>
+                    最近申领单
+                </div>
+                <a href="/Apply" class="btn btn-sm btn-outline-primary">查看全部</a>
+            </div>
+            <div class="card-body p-0">
+                @{
+                    var recentOrders = await DbContext.ApplyOrders
+                        .OrderByDescending(a => a.CreatedAt)
+                        .Take(5)
+                        .ToListAsync();
+                }
+                @if (recentOrders.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>申领单号</th>
+                                    <th>货架组</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var order in recentOrders)
+                                {
+                                    <tr>
+                                        <td><code>@order.Code</code></td>
+                                        <td>@order.CabinetGroupId</td>
+                                        <td>
+                                            @switch (order.State)
+                                            {
+                                                case ApplyOrderState.Pending:
+                                                    <span class="badge bg-warning">待提交</span>
+                                                    break;
+                                                case ApplyOrderState.Submitted:
+                                                    <span class="badge bg-info">已提交</span>
+                                                    break;
+                                                case ApplyOrderState.Completed:
+                                                    <span class="badge bg-success">已完成</span>
+                                                    break;
+                                                case ApplyOrderState.Failed:
+                                                    <span class="badge bg-danger">失败</span>
+                                                    break;
+                                                default:
+                                                    <span class="badge bg-secondary">未知</span>
+                                                    break;
+                                            }
+                                        </td>
+                                        <td>@order.CreatedAt.ToString("MM-dd HH:mm")</td>
+                                        <td>
+                                            <a href="/Apply/Details/@order.Id" class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <i class="bi bi-inbox"></i>
+                        </div>
+                        <h5>暂无申领单</h5>
+                        <p>系统会在库存不足时自动生成申领单</p>
+                        <a href="/Apply" class="btn btn-outline-primary">查看全部申领单</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // 页面加载动画
+        document.querySelectorAll('.stat-card').forEach(function(card, index) {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+            setTimeout(function() {
+                card.style.transition = 'all 0.5s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+    </script>
+}

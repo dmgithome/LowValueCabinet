@@ -1,0 +1,276 @@
+@model LowValueCabinet.Domain.Entities.Inventory.Cabinet
+@{
+    ViewData["Title"] = "编辑货柜";
+    var discoveredDevices = ViewBag.DiscoveredDevices as List<LowValueCabinet.Application.Interfaces.DiscoveredDevice> ?? new List<LowValueCabinet.Application.Interfaces.DiscoveredDevice>();
+}
+
+<div class="page-header">
+    <h1 class="page-title">编辑货柜</h1>
+    <p class="page-subtitle">修改货柜信息和设备绑定</p>
+</div>
+
+<div class="row">
+    <!-- 左侧：表单 -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-inbox me-2"></i>货柜信息
+            </div>
+            <div class="card-body">
+                <form asp-action="Edit" method="post" id="cabinetForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="CabinetGroupId" class="form-label">货架组 <span class="text-danger">*</span></label>
+                            <select asp-for="CabinetGroupId" asp-items="@ViewBag.CabinetGroups" class="form-select" required>
+                                <option value="">-- 请选择 --</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Name" class="form-label">名称 <span class="text-danger">*</span></label>
+                            <input asp-for="Name" class="form-control" placeholder="例如：1号柜" required />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="SdCode" class="form-label">设备 MAC 地址</label>
+                            <div class="input-group">
+                                <input asp-for="SdCode" class="form-control" id="sdCodeInput" placeholder="从右侧选择或手动输入" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="clearDeviceInfo()" title="清空">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                            <small class="text-muted">设备的唯一标识，用于 MQTT 通信</small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="SdIp" class="form-label">IP 地址</label>
+                            <input asp-for="SdIp" class="form-control" id="sdIpInput" placeholder="设备 IP 地址" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="BroadcastMac" class="form-label">广播 MAC 地址</label>
+                            <input asp-for="BroadcastMac" class="form-control" placeholder="用于小屏幕通讯" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="SdType" class="form-label">设备类型</label>
+                            <select asp-for="SdType" class="form-select">
+                                <option value="0">未知</option>
+                                <option value="1">RFID 柜</option>
+                                <option value="2">智能货架</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Desc" class="form-label">状态</label>
+                        <select asp-for="Desc" class="form-select">
+                            <option value="正常">正常</option>
+                            <option value="异常">异常</option>
+                            <option value="正在检测">正在检测</option>
+                        </select>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i>保存
+                        </button>
+                        <a asp-action="Index" asp-route-cabinetGroupId="@Model.CabinetGroupId" class="btn btn-secondary">
+                            <i class="bi bi-x-lg me-1"></i>取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：设备发现 -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-broadcast me-2"></i>设备发现</span>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-primary" onclick="discoverDevices()" id="discoverBtn">
+                        <i class="bi bi-search me-1"></i>扫描
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="refreshDeviceList()">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="clearDeviceList()">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div id="deviceListContainer">
+                    @if (discoveredDevices.Any())
+                    {
+                        <div class="list-group list-group-flush" id="deviceList">
+                            @foreach (var device in discoveredDevices)
+                            {
+                                var isCurrentDevice = device.Mac == Model.SdCode;
+                                <a href="#" class="list-group-item list-group-item-action @(device.IsUsed && !isCurrentDevice ? "disabled" : "") @(isCurrentDevice ? "active" : "")"
+                                   onclick="selectDevice('@device.Mac', '@device.Ip', @device.DeviceType); return false;">
+                                    <div class="d-flex w-100 justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">
+                                                <code>@device.Mac</code>
+                                                @if (isCurrentDevice)
+                                                {
+                                                    <span class="badge bg-success ms-2">当前绑定</span>
+                                                }
+                                                else if (device.IsUsed)
+                                                {
+                                                    <span class="badge bg-secondary ms-2">已使用</span>
+                                                }
+                                            </h6>
+                                            <small class="@(isCurrentDevice ? "text-white-50" : "text-muted")">
+                                                名称: @(string.IsNullOrWhiteSpace(device.Name) ? "未命名" : device.Name) |
+                                                IP: @(device.Ip ?? "未知") |
+                                                类型: @(device.DeviceType == 1 ? "RFID柜" : device.DeviceType == 2 ? "智能货架" : "未知")
+                                            </small>
+                                        </div>
+                                        @if (!device.IsUsed || isCurrentDevice)
+                                        {
+                                            <i class="bi bi-chevron-right @(isCurrentDevice ? "text-white-50" : "text-muted")"></i>
+                                        }
+                                    </div>
+                                </a>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state py-4">
+                            <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">暂无发现的设备</h6>
+                            <p class="text-muted small">点击"扫描"按钮发现在线设备</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-3">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>提示：</strong>点击"扫描"按钮后，系统会通过 MQTT 广播发现在线设备。设备响应后会显示在列表中，点击即可填充到表单。
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var currentMac = '@Model.SdCode';
+
+        function discoverDevices() {
+            var btn = document.getElementById('discoverBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>扫描中...';
+
+            fetch('/Cabinets/DiscoverDevices', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 等待设备响应
+                        setTimeout(function() {
+                            refreshDeviceList();
+                            btn.disabled = false;
+                            btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                        }, 3000);
+                    } else {
+                        alert('发现失败: ' + data.message);
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                    }
+                })
+                .catch(err => {
+                    alert('请求失败: ' + err);
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                });
+        }
+
+        function refreshDeviceList() {
+            fetch('/Cabinets/GetDiscoveredDevices')
+                .then(response => response.json())
+                .then(devices => {
+                    var container = document.getElementById('deviceListContainer');
+                    if (devices.length === 0) {
+                        container.innerHTML = `
+                            <div class="empty-state py-4">
+                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <h6 class="mt-2">暂无发现的设备</h6>
+                                <p class="text-muted small">点击"扫描"按钮发现在线设备</p>
+                            </div>`;
+                        return;
+                    }
+
+                    var html = '<div class="list-group list-group-flush" id="deviceList">';
+                    devices.forEach(function(device) {
+                        var isCurrentDevice = device.mac === currentMac;
+                        var disabled = device.isUsed && !isCurrentDevice ? 'disabled' : '';
+                        var active = isCurrentDevice ? 'active' : '';
+                        var badge = isCurrentDevice ? '<span class="badge bg-success ms-2">当前绑定</span>' :
+                                   (device.isUsed ? '<span class="badge bg-secondary ms-2">已使用</span>' : '');
+                        var chevron = (!device.isUsed || isCurrentDevice) ?
+                            `<i class="bi bi-chevron-right ${isCurrentDevice ? 'text-white-50' : 'text-muted'}"></i>` : '';
+                        var typeText = device.deviceType === 1 ? 'RFID柜' : device.deviceType === 2 ? '智能货架' : '未知';
+                        var textClass = isCurrentDevice ? 'text-white-50' : 'text-muted';
+
+                        html += `
+                            <a href="#" class="list-group-item list-group-item-action ${disabled} ${active}"
+                               onclick="selectDevice('${device.mac}', '${device.ip || ''}', ${device.deviceType}); return false;">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">
+                                            <code>${device.mac}</code>
+                                            ${badge}
+                                        </h6>
+                                        <small class="${textClass}">
+                                            IP: ${device.ip || '未知'} | 类型: ${typeText}
+                                        </small>
+                                    </div>
+                                    ${chevron}
+                                </div>
+                            </a>`;
+                    });
+                    html += '</div>';
+                    container.innerHTML = html;
+                });
+        }
+
+        function clearDeviceList() {
+            if (!confirm('确定要清空发现的设备列表吗？')) return;
+
+            fetch('/Cabinets/ClearDiscoveredDevices', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        refreshDeviceList();
+                    }
+                });
+        }
+
+        function selectDevice(mac, ip, deviceType) {
+            document.getElementById('sdCodeInput').value = mac;
+            document.getElementById('sdIpInput').value = ip;
+            document.getElementById('SdType').value = deviceType;
+            currentMac = mac;
+            refreshDeviceList();
+        }
+
+        function clearDeviceInfo() {
+            document.getElementById('sdCodeInput').value = '';
+            document.getElementById('sdIpInput').value = '';
+            currentMac = '';
+            refreshDeviceList();
+        }
+
+        // 每 5 秒自动刷新设备列表
+        setInterval(refreshDeviceList, 5000);
+    </script>
+}

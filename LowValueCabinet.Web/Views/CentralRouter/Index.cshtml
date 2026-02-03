@@ -1,0 +1,199 @@
+@model LowValueCabinet.Web.Models.CentralRouterDashboardViewModel
+
+@{
+    ViewData["Title"] = "中央路由看板";
+    var now = DateTime.Now;
+    // 心跳离线判定阈值：由配置指定（默认 300s）
+    var heartbeatStaleSeconds = Math.Max(Model.HeartbeatTimeoutSeconds, 10);
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">中央路由看板（只读）</h2>
+        <div class="text-muted small">
+            @if (!string.IsNullOrWhiteSpace(Model.ApiBaseUrl))
+            {
+                <span>API: @Model.ApiBaseUrl</span>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-2"></i>@Model.Error
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(Model.Notice))
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>@Model.Notice
+        </div>
+    }
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="hosts-tab" data-bs-toggle="tab" data-bs-target="#hosts" type="button" role="tab">
+                主机
+                <span class="badge bg-secondary ms-1">@Model.Hosts.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="cabinets-tab" data-bs-toggle="tab" data-bs-target="#cabinets" type="button" role="tab">
+                货柜
+                <span class="badge bg-secondary ms-1">@Model.Cabinets.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sensors-tab" data-bs-toggle="tab" data-bs-target="#sensors" type="button" role="tab">
+                货位
+                <span class="badge bg-secondary ms-1">@Model.Sensors.Count</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content pt-3">
+        <div class="tab-pane fade show active" id="hosts" role="tabpanel" aria-labelledby="hosts-tab">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>主机概览</span>
+                    <small class="text-muted">心跳过期阈值：@heartbeatStaleSeconds 秒</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>主机名称</th>
+                                    <th>HostIp</th>
+                                    <th>心跳</th>
+                                    <th>最后心跳</th>
+                                    <th>最后注册</th>
+                                    <th class="text-end">货柜(在线/总)</th>
+                                    <th class="text-end">货位(在线/总)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var h in Model.Hosts)
+                                {
+                                    var isStale = h.LastHeartbeatAt == null || (now - h.LastHeartbeatAt.Value).TotalSeconds > heartbeatStaleSeconds;
+                                    var hbBadge = isStale ? "bg-danger" : "bg-success";
+                                    var hbText = isStale ? "离线/未上报" : "在线";
+                                    <tr>
+                                        <td>@(string.IsNullOrWhiteSpace(h.HostName) ? "-" : h.HostName)</td>
+                                        <td><code>@h.HostIp</code></td>
+                                        <td><span class="badge @hbBadge">@hbText</span></td>
+                                        <td>@(h.LastHeartbeatAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td>@(h.LastRegisterAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td class="text-end">@h.OnlineCabinets / @h.TotalCabinets</td>
+                                        <td class="text-end">@h.OnlineSensors / @h.TotalSensors</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="cabinets" role="tabpanel" aria-labelledby="cabinets-tab">
+            <div class="card">
+                <div class="card-header">货柜路由与状态</div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>名称</th>
+                                    <th>CabinetMac</th>
+                                    <th>归属主机</th>
+                                    <th>实际主机</th>
+                                    <th>归属状态</th>
+                                    <th>归属最后活跃</th>
+                                    <th>中央最后见到(串线消息)</th>
+                                    <th>异常</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in Model.Cabinets)
+                                {
+                                    var isMismatch = !string.IsNullOrWhiteSpace(c.ActualHostIp) && !string.Equals(c.ActualHostIp, c.OwnerHostIp, StringComparison.OrdinalIgnoreCase);
+                                    var ownerOnline = c.OwnerOnline == true;
+                                    var ownerOffline = c.OwnerOnline == false;
+                                    var statusBadge = ownerOnline ? "bg-success" : ownerOffline ? "bg-danger" : "bg-secondary";
+                                    var statusText = ownerOnline ? "在线" : ownerOffline ? "离线" : "未知";
+                                    <tr class="@(isMismatch ? "table-warning" : "")">
+                                        <td>@(string.IsNullOrWhiteSpace(c.Name) ? "-" : c.Name)</td>
+                                        <td><code>@c.CabinetMac</code></td>
+                                        <td><code>@c.OwnerHostIp</code></td>
+                                        <td>@(string.IsNullOrWhiteSpace(c.ActualHostIp) ? "-" : c.ActualHostIp)</td>
+                                        <td><span class="badge @statusBadge">@statusText</span></td>
+                                        <td>@(c.OwnerLastSeenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td>@(c.LastSeenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td>
+                                            @if (isMismatch)
+                                            {
+                                                <span class="badge bg-warning text-dark">串线</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="sensors" role="tabpanel" aria-labelledby="sensors-tab">
+            <div class="card">
+                <div class="card-header">货位路由与状态</div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>名称</th>
+                                    <th>SensorId</th>
+                                    <th>货柜</th>
+                                    <th>归属主机</th>
+                                    <th>实际主机</th>
+                                    <th>归属状态</th>
+                                    <th>归属最后活跃</th>
+                                    <th>中央最后见到(串线消息)</th>
+                                    <th>异常</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in Model.Sensors)
+                                {
+                                    var isMismatch = !string.IsNullOrWhiteSpace(s.ActualHostIp) && !string.Equals(s.ActualHostIp, s.OwnerHostIp, StringComparison.OrdinalIgnoreCase);
+                                    var ownerOnline = s.OwnerOnline == true;
+                                    var ownerOffline = s.OwnerOnline == false;
+                                    var statusBadge = ownerOnline ? "bg-success" : ownerOffline ? "bg-danger" : "bg-secondary";
+                                    var statusText = ownerOnline ? "在线" : ownerOffline ? "离线" : "未知";
+                                    <tr class="@(isMismatch ? "table-warning" : "")">
+                                        <td>@(string.IsNullOrWhiteSpace(s.Name) ? "-" : s.Name)</td>
+                                        <td><code>@s.SensorId</code></td>
+                                        <td>@(string.IsNullOrWhiteSpace(s.CabinetMac) ? "-" : s.CabinetMac)</td>
+                                        <td><code>@s.OwnerHostIp</code></td>
+                                        <td>@(string.IsNullOrWhiteSpace(s.ActualHostIp) ? "-" : s.ActualHostIp)</td>
+                                        <td><span class="badge @statusBadge">@statusText</span></td>
+                                        <td>@(s.OwnerLastSeenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td>@(s.LastSeenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-")</td>
+                                        <td>
+                                            @if (isMismatch)
+                                            {
+                                                <span class="badge bg-warning text-dark">串线</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

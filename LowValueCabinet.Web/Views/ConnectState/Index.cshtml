@@ -1,0 +1,211 @@
+@using LowValueCabinet.Web.Controllers
+@model ConnectStateViewModel
+
+@{
+    ViewData["Title"] = "连接状态";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>连接状态</h2>
+        <form method="post" asp-action="RunCheck">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-arrow-clockwise"></i> 执行检测
+            </button>
+        </form>
+    </div>
+
+
+    <!-- 统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">货柜状态</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <h4>@Model.TotalCabinets</h4>
+                            <small class="text-muted">总数</small>
+                        </div>
+                        <div class="col-4">
+                            <h4 class="text-success">@Model.OnlineCabinets</h4>
+                            <small class="text-muted">在线</small>
+                        </div>
+                        <div class="col-4">
+                            <h4 class="text-danger">@Model.OfflineCabinets</h4>
+                            <small class="text-muted">异常</small>
+                        </div>
+                    </div>
+                    @if (Model.TotalCabinets > 0)
+                    {
+                        <div class="progress mt-3" style="height: 20px;">
+                            <div class="progress-bar bg-success" style="width: @((double)Model.OnlineCabinets / Model.TotalCabinets * 100)%">
+                                @(((double)Model.OnlineCabinets / Model.TotalCabinets * 100).ToString("F1"))%
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">货位状态</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <h4>@Model.TotalWeights</h4>
+                            <small class="text-muted">总数</small>
+                        </div>
+                        <div class="col-4">
+                            <h4 class="text-success">@Model.OnlineWeights</h4>
+                            <small class="text-muted">在线</small>
+                        </div>
+                        <div class="col-4">
+                            <h4 class="text-danger">@Model.OfflineWeights</h4>
+                            <small class="text-muted">异常</small>
+                        </div>
+                    </div>
+                    @if (Model.TotalWeights > 0)
+                    {
+                        <div class="progress mt-3" style="height: 20px;">
+                            <div class="progress-bar bg-success" style="width: @((double)Model.OnlineWeights / Model.TotalWeights * 100)%">
+                                @(((double)Model.OnlineWeights / Model.TotalWeights * 100).ToString("F1"))%
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 切换 -->
+    <ul class="nav nav-tabs" id="connectStateTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="cabinets-tab" data-bs-toggle="tab" data-bs-target="#cabinets" type="button">
+                货柜列表
+                @if (Model.OfflineCabinets > 0)
+                {
+                    <span class="badge bg-danger">@Model.OfflineCabinets</span>
+                }
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="weights-tab" data-bs-toggle="tab" data-bs-target="#weights" type="button">
+                货位列表
+                @if (Model.OfflineWeights > 0)
+                {
+                    <span class="badge bg-danger">@Model.OfflineWeights</span>
+                }
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="connectStateTabContent">
+        <!-- 货柜列表 -->
+        <div class="tab-pane fade show active" id="cabinets" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>货柜名称</th>
+                                <th>货架组</th>
+                                <th>设备编码</th>
+                                <th>状态</th>
+                                <th>最后检测时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var cabinet in Model.CabinetStates.OrderByDescending(c => c.State == "异常"))
+                            {
+                                <tr class="@(cabinet.State == "异常" ? "table-danger" : "")">
+                                    <td>@cabinet.CabinetName</td>
+                                    <td>@cabinet.CabinetGroupName</td>
+                                    <td>@cabinet.SdCode</td>
+                                    <td>
+                                        @if (cabinet.State == "异常")
+                                        {
+                                            <span class="badge bg-danger">异常</span>
+                                        }
+                                        else if (cabinet.State == "正在检测")
+                                        {
+                                            <span class="badge bg-warning">检测中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">正常</span>
+                                        }
+                                    </td>
+                                    <td>@cabinet.LastCheckTime?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (!Model.CabinetStates.Any())
+                    {
+                        <div class="text-center text-muted py-4">
+                            暂无货柜数据
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- 货位列表 -->
+        <div class="tab-pane fade" id="weights" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>货位名称</th>
+                                <th>所属货柜</th>
+                                <th>传感器ID</th>
+                                <th>状态</th>
+                                <th>最后检测时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var weight in Model.WeightStates.OrderByDescending(w => w.State == "异常"))
+                            {
+                                <tr class="@(weight.State == "异常" ? "table-danger" : "")">
+                                    <td>@weight.WeightName</td>
+                                    <td>@weight.CabinetName</td>
+                                    <td><code>@weight.SensorId</code></td>
+                                    <td>
+                                        @if (weight.State == "异常")
+                                        {
+                                            <span class="badge bg-danger">异常</span>
+                                        }
+                                        else if (weight.State == "正在检测")
+                                        {
+                                            <span class="badge bg-warning">检测中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">正常</span>
+                                        }
+                                    </td>
+                                    <td>@weight.LastCheckTime?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (!Model.WeightStates.Any())
+                    {
+                        <div class="text-center text-muted py-4">
+                            暂无货位数据
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

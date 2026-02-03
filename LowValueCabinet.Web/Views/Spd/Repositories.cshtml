@@ -1,0 +1,71 @@
+@model IEnumerable<LowValueCabinet.Domain.Entities.Inventory.RepositoryTree>
+@{
+    ViewData["Title"] = "仓库列表";
+    var cursor = ViewBag.Cursor as LowValueCabinet.Domain.Entities.Integration.UpdateCursor;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>仓库列表</h4>
+    <div>
+        <form asp-action="SyncRepositories" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">立即同步</button>
+        </form>
+        <a asp-action="Index" class="btn btn-outline-secondary">返回</a>
+    </div>
+</div>
+
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-auto">
+                <span class="text-muted">最后同步: </span>
+                <strong>@(cursor?.LastSyncAt.ToString("yyyy-MM-dd HH:mm:ss") ?? "从未同步")</strong>
+            </div>
+            <div class="col-auto">
+                <span class="text-muted">总数: </span>
+                <strong>@Model.Count()</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>RpId</th>
+                    <th>编码</th>
+                    <th>名称</th>
+                    <th>类型</th>
+                    <th>父仓库 ID</th>
+                    <th>更新时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Id</td>
+                        <td>@item.RpId</td>
+                        <td><code>@item.Code</code></td>
+                        <td>@item.Name</td>
+                        <td>@item.Type</td>
+                        <td>@item.ParentRpId</td>
+                        <td>@item.UpdatedAt.ToString("MM-dd HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (!Model.Any())
+        {
+            <div class="text-center text-muted py-4">
+                暂无仓库数据，请点击"立即同步"
+            </div>
+        }
+    </div>
+</div>

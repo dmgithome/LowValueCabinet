@@ -1,0 +1,437 @@
+@using LowValueCabinet.Web.Controllers
+@using LowValueCabinet.Domain.Entities.Integration
+@using LowValueCabinet.Domain.Entities.Settings
+@model SettingsViewModel
+
+@{
+    ViewData["Title"] = "配置中心";
+}
+
+<div class="container-fluid">
+    <h2 class="mb-4">配置中心</h2>
+
+
+    <!-- Tab 导航 -->
+    <ul class="nav nav-tabs" id="settingsTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="endpoints-tab" data-bs-toggle="tab" data-bs-target="#endpoints" type="button">
+                SPD 端点配置
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="autoapply-tab" data-bs-toggle="tab" data-bs-target="#autoapply" type="button">
+                自动申领
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="spdsync-tab" data-bs-toggle="tab" data-bs-target="#spdsync" type="button">
+                SPD 同步
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="backlight-tab" data-bs-toggle="tab" data-bs-target="#backlight" type="button">
+                背光设置
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="system-tab" data-bs-toggle="tab" data-bs-target="#system" type="button">
+                系统配置
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="settingsTabContent">
+        <!-- SPD 端点配置 -->
+        <div class="tab-pane fade show active" id="endpoints" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">SPD 端点配置</h5>
+
+                    <!-- 批量更新 BaseUrl -->
+                    <div class="card bg-light mb-4">
+                        <div class="card-body">
+                            <h6 class="card-subtitle mb-2 text-muted">批量更新 SPD 地址</h6>
+                            <form method="post" asp-action="UpdateSpdBaseUrl" class="row g-3 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <div class="col-md-8">
+                                    <label class="form-label">SPD 基础地址（如 http://192.168.143.34:9061）</label>
+                                    <input type="url" name="baseUrl" class="form-control"
+                                           placeholder="http://192.168.143.34:9061" required />
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-warning w-100">
+                                        批量更新所有 SPD 端点
+                                    </button>
+                                </div>
+                            </form>
+                            <small class="text-muted mt-2 d-block">
+                                输入 SPD 服务器地址后，将自动更新所有 SPD 接口的 URL（保留默认路径）
+                            </small>
+                        </div>
+                    </div>
+
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>名称</th>
+                                <th>URL</th>
+                                <th>类型</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var endpoint in Model.Endpoints)
+                            {
+                                <tr>
+                                    <td>@endpoint.Name</td>
+                                    <td><code class="text-break">@endpoint.Url</code></td>
+                                    <td>@endpoint.Type</td>
+                                    <td>
+                                        @if (endpoint.IsEnabled)
+                                        {
+                                            <span class="badge bg-success">启用</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">禁用</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                data-bs-toggle="modal" data-bs-target="#editEndpointModal"
+                                                data-id="@endpoint.Id" data-name="@endpoint.Name"
+                                                data-url="@endpoint.Url" data-type="@endpoint.Type"
+                                                data-enabled="@endpoint.IsEnabled.ToString().ToLower()"
+                                                data-description="@endpoint.Description">
+                                            编辑
+                                        </button>
+                                        <form method="post" asp-action="DeleteEndpoint" class="d-inline"
+                                              onsubmit="return confirm('确定要删除此端点吗？');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@endpoint.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addEndpointModal">
+                        添加端点
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 自动申领设置 -->
+        <div class="tab-pane fade" id="autoapply" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">自动申领设置</h5>
+
+                    <form method="post" asp-action="SaveAutoApply">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoApplyEnabled" name="enabled"
+                                       value="true" checked="@Model.AutoApplySetting.Enabled" />
+                                <label class="form-check-label" for="autoApplyEnabled">启用自动申领</label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">时间模式</label>
+                            <select name="timeMode" class="form-select" id="timeModeSelect">
+                                <option value="0" selected="@(Model.AutoApplySetting.TimeMode == 0)">按间隔执行</option>
+                                <option value="1" selected="@(Model.AutoApplySetting.TimeMode == 1)">按时间点执行</option>
+                                <option value="2" selected="@(Model.AutoApplySetting.TimeMode == 2)">按星期执行</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3" id="intervalGroup">
+                            <label class="form-label">执行间隔（分钟）</label>
+                            <input type="number" name="intervalMinutes" class="form-control"
+                                   value="@Model.AutoApplySetting.IntervalMinutes" min="5" max="1440" />
+                        </div>
+
+                        <div class="mb-3" id="timePointsGroup" style="display: none;">
+                            <label class="form-label">执行时间点（逗号分隔，如 09:00,14:00,18:00）</label>
+                            <input type="text" name="executeTimePoints" class="form-control"
+                                   value="@Model.AutoApplySetting.ExecuteTimePoints" placeholder="09:00,14:00" />
+                        </div>
+
+                        <div class="mb-3" id="weekDaysGroup" style="display: none;">
+                            <label class="form-label">执行星期（1=周一，7=周日）</label>
+                            <input type="text" name="executeWeekDays" class="form-control"
+                                   value="@Model.AutoApplySetting.ExecuteWeekDays" placeholder="1,3,5" />
+                        </div>
+
+                        @if (Model.AutoApplySetting.LastExecuteTime.HasValue)
+                        {
+                            <div class="mb-3">
+                                <small class="text-muted">
+                                    最后执行时间：@Model.AutoApplySetting.LastExecuteTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                </small>
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary">保存设置</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- SPD 同步设置 -->
+        <div class="tab-pane fade" id="spdsync" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">SPD 同步设置</h5>
+
+                    <form method="post" asp-action="SaveSpdSync">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="spdSyncEnabled" name="enabled"
+                                       value="true" checked="@Model.SpdSyncSetting.Enabled" />
+                                <label class="form-check-label" for="spdSyncEnabled">启用自动同步</label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">同步间隔（分钟）</label>
+                            <input type="number" name="intervalMinutes" class="form-control"
+                                   value="@Model.SpdSyncSetting.IntervalMinutes" min="5" max="1440" />
+                        </div>
+
+                        @if (Model.SpdSyncSetting.LastSyncTime.HasValue)
+                        {
+                            <div class="mb-3">
+                                <small class="text-muted">
+                                    最后同步时间：@Model.SpdSyncSetting.LastSyncTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                </small>
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary">保存设置</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 背光设置 -->
+        <div class="tab-pane fade" id="backlight" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">背光设置</h5>
+
+                    <form method="post" asp-action="SaveBackLight">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="backLightEnabled" name="isStartUp"
+                                       value="true" checked="@Model.BackLightSetting.IsStartUp" />
+                                <label class="form-check-label" for="backLightEnabled">启用定时背光</label>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">开启时间</label>
+                                    <input type="time" name="startTime" class="form-control"
+                                           value="@Model.BackLightSetting.StartTime" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">关闭时间</label>
+                                    <input type="time" name="endTime" class="form-control"
+                                           value="@Model.BackLightSetting.EndTime" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">保存设置</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统配置 -->
+        <div class="tab-pane fade" id="system" role="tabpanel">
+            <div class="card border-top-0 rounded-top-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">系统配置</h5>
+
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>配置键</th>
+                                <th>值</th>
+                                <th>描述</th>
+                                <th>更新时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var config in Model.SystemConfigs)
+                            {
+                                <tr>
+                                    <td><code>@config.Key</code></td>
+                                    <td>
+                                        @if (config.BoolValue.HasValue)
+                                        {
+                                            <span>@(config.BoolValue.Value ? "是" : "否")</span>
+                                        }
+                                        else if (config.NumberValue.HasValue)
+                                        {
+                                            <span>@config.NumberValue.Value</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@config.StringValue</span>
+                                        }
+                                    </td>
+                                    <td>@config.Description</td>
+                                    <td>@config.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (!Model.SystemConfigs.Any())
+                    {
+                        <div class="text-center text-muted py-4">
+                            暂无系统配置
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加端点模态框 -->
+<div class="modal fade" id="addEndpointModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-action="AddEndpoint">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title">添加端点</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">名称</label>
+                        <input type="text" name="name" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">URL</label>
+                        <input type="url" name="url" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">类型</label>
+                        <select name="type" class="form-select">
+                            <option value="SPD">SPD</option>
+                            <option value="CentralDB">中心库</option>
+                            <option value="ThirdSPD">第三方SPD</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea name="description" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑端点模态框 -->
+<div class="modal fade" id="editEndpointModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-action="SaveEndpoint">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="editEndpointId" />
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑端点</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">名称</label>
+                        <input type="text" name="name" id="editEndpointName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">URL</label>
+                        <input type="url" name="url" id="editEndpointUrl" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">类型</label>
+                        <select name="type" id="editEndpointType" class="form-select">
+                            <option value="SPD">SPD</option>
+                            <option value="CentralDB">中心库</option>
+                            <option value="ThirdSPD">第三方SPD</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="isEnabled" id="editEndpointEnabled" value="true" />
+                            <label class="form-check-label" for="editEndpointEnabled">启用</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea name="description" id="editEndpointDescription" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // 时间模式切换
+        document.getElementById('timeModeSelect').addEventListener('change', function() {
+            var mode = this.value;
+            document.getElementById('intervalGroup').style.display = mode === '0' ? 'block' : 'none';
+            document.getElementById('timePointsGroup').style.display = mode === '1' ? 'block' : 'none';
+            document.getElementById('weekDaysGroup').style.display = mode === '2' ? 'block' : 'none';
+        });
+
+        // 初始化时间模式显示
+        (function() {
+            var mode = document.getElementById('timeModeSelect').value;
+            document.getElementById('intervalGroup').style.display = mode === '0' ? 'block' : 'none';
+            document.getElementById('timePointsGroup').style.display = mode === '1' ? 'block' : 'none';
+            document.getElementById('weekDaysGroup').style.display = mode === '2' ? 'block' : 'none';
+        })();
+
+        // 编辑端点模态框数据填充
+        var editEndpointModal = document.getElementById('editEndpointModal');
+        editEndpointModal.addEventListener('show.bs.modal', function(event) {
+            var button = event.relatedTarget;
+            document.getElementById('editEndpointId').value = button.getAttribute('data-id');
+            document.getElementById('editEndpointName').value = button.getAttribute('data-name');
+            document.getElementById('editEndpointUrl').value = button.getAttribute('data-url');
+            document.getElementById('editEndpointType').value = button.getAttribute('data-type') || 'SPD';
+            document.getElementById('editEndpointEnabled').checked = button.getAttribute('data-enabled') === 'true';
+            document.getElementById('editEndpointDescription').value = button.getAttribute('data-description') || '';
+        });
+    </script>
+}

@@ -1,0 +1,365 @@
+@model LowValueCabinet.Domain.Entities.Inventory.Weight
+@{
+    ViewData["Title"] = "编辑货位";
+    var currentGoods = ViewBag.CurrentGoods as LowValueCabinet.Domain.Entities.Inventory.Goods;
+    var cabinet = ViewBag.Cabinet as LowValueCabinet.Domain.Entities.Inventory.Cabinet;
+    var discoveredWeights = ViewBag.DiscoveredWeights as List<LowValueCabinet.Application.Interfaces.DiscoveredWeight> ?? new List<LowValueCabinet.Application.Interfaces.DiscoveredWeight>();
+    var cabinetMac = cabinet?.SdCode ?? "";
+}
+
+<div class="page-header">
+    <h1 class="page-title">编辑货位</h1>
+    <p class="page-subtitle">修改货位 <strong>@Model.Name</strong> 的信息和绑定</p>
+</div>
+
+<div class="row">
+    <!-- 左侧：表单 -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-grid-3x3 me-2"></i>基本信息
+            </div>
+            <div class="card-body">
+                <form asp-action="Edit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">货柜</label>
+                            <input value="@Model.Cabinet?.Name" class="form-control" readonly />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">货架组</label>
+                            <input value="@Model.Cabinet?.CabinetGroup?.Name" class="form-control" readonly />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="name" class="form-label">货位名称 <span class="text-danger">*</span></label>
+                            <input type="text" name="name" value="@Model.Name" class="form-control" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="sensorId" class="form-label">传感器 ID</label>
+                            <div class="input-group">
+                                <input type="text" name="sensorId" id="sensorIdInput" value="@Model.SensorId" class="form-control" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="clearSensorId()" title="清空">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="subCode" class="form-label">绑定商品</label>
+                        <select name="subCode" asp-items="@ViewBag.GoodsList" class="form-select">
+                            <option value="">-- 不绑定（空位）--</option>
+                        </select>
+                        <small class="text-muted">选择空位将解除当前绑定</small>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i>保存
+                        </button>
+                        <a asp-action="Index" asp-route-cabinetId="@Model.CabinetId" class="btn btn-secondary">
+                            <i class="bi bi-x-lg me-1"></i>取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 当前状态卡片 -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>当前状态
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6 mb-2">
+                        <small class="text-muted">当前库存</small>
+                        <div>
+                            @if (Model.WarnLimit > 0 && Model.Total <= Model.WarnLimit)
+                            {
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>@Model.Total / @Model.WarnLimit
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">@Model.Total</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-6 mb-2">
+                        <small class="text-muted">预警线</small>
+                        <div><strong>@Model.WarnLimit</strong></div>
+                    </div>
+                    <div class="col-6 mb-2">
+                        <small class="text-muted">总重量</small>
+                        <div><strong>@Model.TotalWeight.ToString("F2")</strong> g</div>
+                    </div>
+                    <div class="col-6 mb-2">
+                        <small class="text-muted">单位重量</small>
+                        <div><strong>@Model.UnitWeight.ToString("F2")</strong> g</div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">连接状态</small>
+                        <div>
+                            @if (Model.Desc == "正常")
+                            {
+                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>正常</span>
+                            }
+                            else if (Model.Desc == "异常")
+                            {
+                                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>异常</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>@(Model.Desc ?? "检测中")</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">启用状态</small>
+                        <div>
+                            @if (Model.State)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>启用</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary"><i class="bi bi-pause-circle me-1"></i>停用</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (currentGoods != null)
+        {
+            <div class="card mt-3">
+                <div class="card-header">
+                    <i class="bi bi-box me-2"></i>当前绑定商品
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">编码</small>
+                            <div><code>@currentGoods.SubCode</code></div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">名称</small>
+                            <div><strong>@currentGoods.Name</strong></div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">规格</small>
+                            <div>@(currentGoods.Spec ?? "-")</div>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-muted">厂家</small>
+                            <div>@(currentGoods.Manufacturer ?? "-")</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- 右侧：货位发现 -->
+    <div class="col-lg-4">
+        @if (!string.IsNullOrEmpty(cabinetMac))
+        {
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
+                            <i class="bi bi-search me-1"></i>扫描
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="refreshWeightList()">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="weightListContainer">
+                        @if (discoveredWeights.Any())
+                        {
+                            <div class="list-group list-group-flush" id="weightList">
+                                @foreach (var weight in discoveredWeights)
+                                {
+                                    var isCurrentWeight = weight.SensorId == Model.SensorId;
+                                    <a href="#" class="list-group-item list-group-item-action @(weight.IsUsed && !isCurrentWeight ? "disabled" : "") @(isCurrentWeight ? "active" : "")"
+                                       onclick="selectWeight('@weight.SensorId'); return false;">
+                                        <div class="d-flex w-100 justify-content-between align-items-center">
+                                            <div>
+                                                <h6 class="mb-1">
+                                                    <code>@weight.SensorId</code>
+                                                    @if (isCurrentWeight)
+                                                    {
+                                                        <span class="badge bg-success ms-2">当前绑定</span>
+                                                    }
+                                                    else if (weight.IsUsed)
+                                                    {
+                                                        <span class="badge bg-secondary ms-2">已使用</span>
+                                                    }
+                                                </h6>
+                                                <small class="@(isCurrentWeight ? "text-white-50" : "text-muted")">
+                                                    @(weight.Name ?? "未命名")
+                                                    @if (!string.IsNullOrEmpty(weight.SubCode))
+                                                    {
+                                                        <span>| 编码: @weight.SubCode</span>
+                                                    }
+                                                </small>
+                                            </div>
+                                            @if (!weight.IsUsed || isCurrentWeight)
+                                            {
+                                                <i class="bi bi-chevron-right @(isCurrentWeight ? "text-white-50" : "text-muted")"></i>
+                                            }
+                                        </div>
+                                    </a>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="empty-state py-4">
+                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <h6 class="mt-2">暂无发现的货位</h6>
+                                <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-info mt-3">
+                <i class="bi bi-info-circle me-2"></i>
+                <strong>提示：</strong>点击列表中的货位可以更换传感器绑定。
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-body">
+                    <div class="empty-state py-4">
+                        <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
+                        <h6 class="mt-2">货柜未绑定设备</h6>
+                        <p class="text-muted small">货柜未绑定设备 MAC 地址，无法发现货位</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var cabinetMac = '@cabinetMac';
+        var currentSensorId = '@Model.SensorId';
+
+        function discoverWeights() {
+            if (!cabinetMac) {
+                alert('货柜未绑定设备');
+                return;
+            }
+
+            var btn = document.getElementById('discoverBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>扫描中...';
+
+            fetch('/Weights/DiscoverWeights?cabinetMac=' + encodeURIComponent(cabinetMac), { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        setTimeout(function() {
+                            refreshWeightList();
+                            btn.disabled = false;
+                            btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                        }, 3000);
+                    } else {
+                        alert('发现失败: ' + data.message);
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                    }
+                })
+                .catch(err => {
+                    alert('请求失败: ' + err);
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                });
+        }
+
+        function refreshWeightList() {
+            if (!cabinetMac) return;
+
+            fetch('/Weights/GetDiscoveredWeights?cabinetMac=' + encodeURIComponent(cabinetMac))
+                .then(response => response.json())
+                .then(weights => {
+                    var container = document.getElementById('weightListContainer');
+                    if (weights.length === 0) {
+                        container.innerHTML = `
+                            <div class="empty-state py-4">
+                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <h6 class="mt-2">暂无发现的货位</h6>
+                                <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
+                            </div>`;
+                        return;
+                    }
+
+                    var html = '<div class="list-group list-group-flush" id="weightList">';
+                    weights.forEach(function(weight) {
+                        var isCurrentWeight = weight.sensorId === currentSensorId;
+                        var disabled = weight.isUsed && !isCurrentWeight ? 'disabled' : '';
+                        var active = isCurrentWeight ? 'active' : '';
+                        var badge = isCurrentWeight ? '<span class="badge bg-success ms-2">当前绑定</span>' :
+                                   (weight.isUsed ? '<span class="badge bg-secondary ms-2">已使用</span>' : '');
+                        var chevron = (!weight.isUsed || isCurrentWeight) ?
+                            `<i class="bi bi-chevron-right ${isCurrentWeight ? 'text-white-50' : 'text-muted'}"></i>` : '';
+                        var textClass = isCurrentWeight ? 'text-white-50' : 'text-muted';
+                        var subCodeInfo = weight.subCode ? ` | 编码: ${weight.subCode}` : '';
+
+                        html += `
+                            <a href="#" class="list-group-item list-group-item-action ${disabled} ${active}"
+                               onclick="selectWeight('${weight.sensorId}'); return false;">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">
+                                            <code>${weight.sensorId}</code>
+                                            ${badge}
+                                        </h6>
+                                        <small class="${textClass}">
+                                            ${weight.name || '未命名'}${subCodeInfo}
+                                        </small>
+                                    </div>
+                                    ${chevron}
+                                </div>
+                            </a>`;
+                    });
+                    html += '</div>';
+                    container.innerHTML = html;
+                });
+        }
+
+        function selectWeight(sensorId) {
+            document.getElementById('sensorIdInput').value = sensorId;
+            currentSensorId = sensorId;
+            refreshWeightList();
+        }
+
+        function clearSensorId() {
+            document.getElementById('sensorIdInput').value = '';
+            currentSensorId = '';
+            refreshWeightList();
+        }
+
+        // 每 5 秒自动刷新货位列表
+        if (cabinetMac) {
+            setInterval(refreshWeightList, 5000);
+        }
+    </script>
+}

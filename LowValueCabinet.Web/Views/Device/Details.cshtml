@@ -1,0 +1,160 @@
+@using LowValueCabinet.Domain.Entities.Inventory
+@model Cabinet
+
+@{
+    ViewData["Title"] = $"货柜详情 - {Model.Name}";
+}
+
+<div class="container-fluid">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="@Url.Action("Index")">设备控制</a></li>
+            <li class="breadcrumb-item active">@Model.Name</li>
+        </ol>
+    </nav>
+
+
+    <div class="row">
+        <!-- 货柜信息 -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">货柜信息</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">名称</dt>
+                        <dd class="col-sm-8">@Model.Name</dd>
+
+                        <dt class="col-sm-4">货架组</dt>
+                        <dd class="col-sm-8">@Model.CabinetGroup?.Name</dd>
+
+                        <dt class="col-sm-4">设备编码</dt>
+                        <dd class="col-sm-8">@Model.SdCode</dd>
+
+                        <dt class="col-sm-4">MAC地址</dt>
+                        <dd class="col-sm-8"><code>@Model.BroadcastMac</code></dd>
+
+                        <dt class="col-sm-4">IP地址</dt>
+                        <dd class="col-sm-8">@Model.SdIp</dd>
+
+                        <dt class="col-sm-4">状态</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.Desc == "异常")
+                            {
+                                <span class="badge bg-danger">异常</span>
+                            }
+                            else if (Model.Desc == "正在检测")
+                            {
+                                <span class="badge bg-warning">检测中</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">正常</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4">货位数</dt>
+                        <dd class="col-sm-8">@Model.Weights.Count</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">操作</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="SetBackLight" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cabinetId" value="@Model.Id" />
+                        <input type="hidden" name="lightOn" value="true" />
+                        <button type="submit" class="btn btn-warning me-2">亮屏</button>
+                    </form>
+                    <form method="post" asp-action="SetBackLight" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cabinetId" value="@Model.Id" />
+                        <input type="hidden" name="lightOn" value="false" />
+                        <button type="submit" class="btn btn-secondary me-2">息屏</button>
+                    </form>
+                    <form method="post" asp-action="ResendWeightBinding" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cabinetId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-info me-2">重发货位信息</button>
+                    </form>
+                    <form method="post" asp-action="Reboot" class="d-inline"
+                          onsubmit="return confirm('确定要重启此货柜吗？');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cabinetId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-danger">重启</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 货位列表 -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">货位列表 (@Model.Weights.Count 个)</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>货位名称</th>
+                                <th>传感器ID</th>
+                                <th>商品编码</th>
+                                <th>当前数量</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var weight in Model.Weights.OrderBy(w => w.Name))
+                            {
+                                <tr>
+                                    <td>@weight.Name</td>
+                                    <td><code>@weight.SensorId</code></td>
+                                    <td>@(weight.SubCode ?? "-")</td>
+                                    <td>@weight.Total</td>
+                                    <td>
+                                        @if (weight.Desc == "异常")
+                                        {
+                                            <span class="badge bg-danger">异常</span>
+                                        }
+                                        else if (weight.Desc == "正在检测")
+                                        {
+                                            <span class="badge bg-warning">检测中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">正常</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <form method="post" asp-action="RebootWeight" class="d-inline"
+                                              onsubmit="return confirm('确定要重启此货位吗？');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                            <input type="hidden" name="weightId" value="@weight.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">重启</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (!Model.Weights.Any())
+                    {
+                        <div class="text-center text-muted py-4">
+                            暂无货位数据
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
