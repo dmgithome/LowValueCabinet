@@ -14,20 +14,17 @@ public class MonitoringController : Controller
 {
     private readonly IMonitoringPoolService _monitoringPoolService;
     private readonly IMonitoringStateMachineService _stateMachineService;
-    private readonly ICabinetService _cabinetService;
     private readonly IApplyService _applyService;
     private readonly AppDbContext _context;
 
     public MonitoringController(
         IMonitoringPoolService monitoringPoolService,
         IMonitoringStateMachineService stateMachineService,
-        ICabinetService cabinetService,
         IApplyService applyService,
         AppDbContext context)
     {
         _monitoringPoolService = monitoringPoolService;
         _stateMachineService = stateMachineService;
-        _cabinetService = cabinetService;
         _applyService = applyService;
         _context = context;
     }
@@ -35,7 +32,12 @@ public class MonitoringController : Controller
     /// <summary>
     /// 监控中心首页（5 Tabs）
     /// </summary>
-    public async Task<IActionResult> Index(int? cabinetGroupId, LifecycleState? state, Severity? severity)
+    public async Task<IActionResult> Index(
+        int? cabinetGroupId,
+        LifecycleState? state,
+        Severity? severity,
+        int? strategyCabinetGroupId,
+        string? activeTab)
     {
         // 获取所有监控项
         var allItems = await _monitoringPoolService.GetActiveMonitoringItemsAsync();
@@ -68,17 +70,51 @@ public class MonitoringController : Controller
             .Take(50)
             .ToListAsync();
 
-        // 获取所有策略
-        var strategies = await _context.MonitoringStrategies
-            .OrderBy(s => s.CabinetGroupId)
-            .ThenBy(s => s.SubCode)
-            .ToListAsync();
-
         // 获取货架组列表
         var cabinetGroups = await _context.CabinetGroups
             .Where(g => g.IsActive)
             .Select(g => new CabinetGroupOption { Id = g.Id, Name = g.Name })
             .ToListAsync();
+
+        // 获取策略配置（支持按货架组筛选）
+        var strategyQuery = _context.MonitoringStrategies.AsNoTracking();
+        if (strategyCabinetGroupId.HasValue)
+        {
+            strategyQuery = strategyQuery.Where(s => s.CabinetGroupId == strategyCabinetGroupId.Value);
+        }
+
+        var strategies = await strategyQuery
+            .OrderBy(s => s.CabinetGroupId)
+            .ThenBy(s => s.SubCode)
+            .ToListAsync();
+
+        var subCodes = strategies.Select(s => s.SubCode).Distinct().ToList();
+        var goodsNameMap = await _context.Goods
+            .Where(g => subCodes.Contains(g.SubCode))
+            .Select(g => new { g.SubCode, g.Name })
+            .ToDictionaryAsync(g => g.SubCode, g => g.Name);
+
+        var cabinetGroupNameMap = cabinetGroups.ToDictionary(g => g.Id, g => g.Name);
+        var strategyItems = strategies.Select(s => new MonitoringStrategyRowViewModel
+        {
+            CabinetGroupId = s.CabinetGroupId,
+            CabinetGroupName = cabinetGroupNameMap.TryGetValue(s.CabinetGroupId, out var groupName)
+                ? groupName
+                : $"货架组 {s.CabinetGroupId}",
+            SubCode = s.SubCode,
+            GoodsName = goodsNameMap.GetValueOrDefault(s.SubCode, "-"),
+            UpdatedAt = s.UpdatedAt,
+            Request = new UpdateMonitoringStrategyRequest
+            {
+                IsWarningEnabled = s.IsWarningEnabled,
+                IsAutoApplyEnabled = s.IsAutoApplyEnabled,
+                WarningLine = s.WarningLine,
+                SevereShortageLine = s.SevereShortageLine,
+                AutoApplyCooldownMinutes = s.AutoApplyCooldownMinutes,
+                DefaultNeedNumber = s.DefaultNeedNumber,
+                QuantityMode = s.QuantityMode
+            }
+        }).ToList();
 
         var viewModel = new MonitoringViewModel
         {
@@ -86,8 +122,10 @@ public class MonitoringController : Controller
             AlertItems = alertItems.ToList(),
             ApplyOrders = applyOrders,
             ReplenishItems = replenishItems.ToList(),
-            Strategies = strategies,
-            CabinetGroups = cabinetGroups
+            CabinetGroups = cabinetGroups,
+            StrategyItems = strategyItems,
+            StrategyCabinetGroupId = strategyCabinetGroupId,
+            ActiveTab = NormalizeTab(activeTab)
         };
 
         return View(viewModel);
@@ -112,35 +150,34 @@ public class MonitoringController : Controller
     }
 
     /// <summary>
-    /// 编辑监控策略
-    /// </summary>
-    [HttpGet]
-    public async Task<IActionResult> EditStrategy(int cabinetGroupId, string subCode)
-    {
-        var strategy = await _monitoringPoolService.GetStrategyAsync(cabinetGroupId, subCode);
-        if (strategy == null)
-            return NotFound();
-
-        return View(strategy);
-    }
-
-    /// <summary>
-    /// 保存监控策略
+    /// 行内保存监控策略
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditStrategy(int cabinetGroupId, string subCode, int warningLine, int severeShortageLine)
+    public async Task<IActionResult> UpdateStrategyInline(
+        int cabinetGroupId,
+        string subCode,
+        UpdateMonitoringStrategyRequest request,
+        int? strategyCabinetGroupId)
     {
-        var result = await _monitoringPoolService.UpdateStrategyAsync(cabinetGroupId, subCode, warningLine, severeShortageLine);
+        var result = await _monitoringPoolService.UpdateStrategyAsync(cabinetGroupId, subCode, request);
 
         if (!result.IsSuccess)
         {
             TempData["Error"] = result.ErrorMessage;
-            return RedirectToAction(nameof(Details), new { cabinetGroupId, subCode });
+            return RedirectToAction(nameof(Index), new
+            {
+                activeTab = "strategy",
+                strategyCabinetGroupId = strategyCabinetGroupId ?? cabinetGroupId
+            });
         }
 
         TempData["Success"] = "监控策略已更新";
-        return RedirectToAction(nameof(Details), new { cabinetGroupId, subCode });
+        return RedirectToAction(nameof(Index), new
+        {
+            activeTab = "strategy",
+            strategyCabinetGroupId = strategyCabinetGroupId ?? cabinetGroupId
+        });
     }
 
     /// <summary>
@@ -152,7 +189,27 @@ public class MonitoringController : Controller
     {
         // 获取策略中的申领数量
         var strategy = await _monitoringPoolService.GetStrategyAsync(cabinetGroupId, subCode);
-        var quantity = strategy?.DefaultNeedNumber ?? 10;
+        if (strategy == null)
+        {
+            TempData["Error"] = "监控策略不存在";
+            return RedirectToAction(nameof(Index), new
+            {
+                activeTab = "strategy",
+                strategyCabinetGroupId = cabinetGroupId
+            });
+        }
+
+        if (strategy.DefaultNeedNumber <= 0)
+        {
+            TempData["Error"] = BuildApplyQuantityNotConfiguredMessage(subCode);
+            return RedirectToAction(nameof(Index), new
+            {
+                activeTab = "strategy",
+                strategyCabinetGroupId = cabinetGroupId
+            });
+        }
+
+        var quantity = strategy.DefaultNeedNumber;
 
         var result = await _applyService.ManualApplyAsync(cabinetGroupId, subCode, quantity, User.Identity?.Name);
 
@@ -210,39 +267,21 @@ public class MonitoringController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>
-    /// 批量更新策略
-    /// </summary>
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> BatchUpdateStrategy(
-        int cabinetGroupId,
-        int? warningLine,
-        int? severeShortageLine,
-        bool? autoApplyEnabled,
-        int? applyQuantity)
+    private static string NormalizeTab(string? activeTab)
     {
-        var strategies = await _context.MonitoringStrategies
-            .Where(s => s.CabinetGroupId == cabinetGroupId)
-            .ToListAsync();
-
-        foreach (var strategy in strategies)
+        return activeTab?.ToLowerInvariant() switch
         {
-            if (warningLine.HasValue)
-                strategy.WarningLine = warningLine.Value;
-            if (severeShortageLine.HasValue)
-                strategy.SevereShortageLine = severeShortageLine.Value;
-            if (autoApplyEnabled.HasValue)
-                strategy.IsAutoApplyEnabled = autoApplyEnabled.Value;
-            if (applyQuantity.HasValue)
-                strategy.DefaultNeedNumber = applyQuantity.Value;
+            "overview" => "overview",
+            "alerts" => "alerts",
+            "apply" => "apply",
+            "replenish" => "replenish",
+            "strategy" => "strategy",
+            _ => "overview"
+        };
+    }
 
-            strategy.UpdatedAt = DateTime.Now;
-        }
-
-        await _context.SaveChangesAsync();
-
-        TempData["Success"] = $"已更新 {strategies.Count} 条策略";
-        return RedirectToAction(nameof(Index));
+    private static string BuildApplyQuantityNotConfiguredMessage(string subCode)
+    {
+        return $"商品 {subCode} 的申领数量未配置，请先在监控中心-策略配置中维护申领数量";
     }
 }

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.HttpOverrides;
 using NLog;
 using NLog.Web;
+using System.Diagnostics;
 
 // ========================================
 // NLog 初始化
@@ -120,6 +121,83 @@ builder.Services.Configure<ConnectionStringsOptions>(
         {
             logger.Info("已跳过启动期默认SPD端点初始化（Startup:InitializeDefaultSpdEndpoints=false）");
         }
+
+        // ========================================
+        // 启动期数据清洗（防止脏数据污染 UI）
+        // ========================================
+        var weightsFixed = 0;
+        var neighborSensorsFixed = 0;
+        var neighborSensorsRemoved = 0;
+
+        var weights = await dbContext.Weights.ToListAsync();
+        foreach (var w in weights)
+        {
+            var changed = false;
+
+            if (!TextRules.TryNormalizeMac(w.SensorId, out var normalizedMac))
+            {
+                w.SensorId = null;
+                changed = true;
+            }
+            else if (w.SensorId != normalizedMac)
+            {
+                w.SensorId = normalizedMac;
+                changed = true;
+            }
+
+            var normalizedName = TextRules.NormalizeWeightName(w.Name, w.SensorId);
+            if (!string.Equals(w.Name, normalizedName, StringComparison.Ordinal))
+            {
+                w.Name = normalizedName;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                w.UpdatedAt = DateTime.Now;
+                weightsFixed++;
+            }
+        }
+
+        var neighborSensors = await dbContext.NeighborSensors.ToListAsync();
+        foreach (var s in neighborSensors)
+        {
+            // 发现列表必须有合法 MAC，否则直接移除
+            if (string.IsNullOrWhiteSpace(s.SensorId) || !TextRules.TryNormalizeMac(s.SensorId, out var normalizedMac))
+            {
+                dbContext.NeighborSensors.Remove(s);
+                neighborSensorsRemoved++;
+                continue;
+            }
+
+            var changed = false;
+
+            if (s.SensorId != normalizedMac)
+            {
+                s.SensorId = normalizedMac;
+                changed = true;
+            }
+
+            var normalizedName = TextRules.NormalizeOptionalName(s.Name);
+            if (!string.Equals(s.Name, normalizedName, StringComparison.Ordinal))
+            {
+                s.Name = normalizedName;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                neighborSensorsFixed++;
+            }
+        }
+
+        if (weightsFixed > 0 || neighborSensorsFixed > 0 || neighborSensorsRemoved > 0)
+        {
+            await dbContext.SaveChangesAsync();
+            logger.Info(
+                "启动期数据清洗完成: Weights修复={WeightsFixed}, NeighborSensors修复={SensorsFixed}, NeighborSensors移除={SensorsRemoved}",
+                weightsFixed, neighborSensorsFixed, neighborSensorsRemoved);
+        }
     }
 
     var ownershipCache = app.Services.GetRequiredService<ILocalOwnershipCache>();
@@ -146,6 +224,88 @@ builder.Services.Configure<ConnectionStringsOptions>(
 
     app.UseRouting();
 
+    // ========================================
+    // 统一请求调试（支持 MVC 表单和 API）
+    // ========================================
+    var requestDebugLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RequestDebug");
+    app.Use(async (context, next) =>
+    {
+        var path = context.Request.Path.ToString();
+        if (path.StartsWith("/lib/") || path.StartsWith("/css/") || path.StartsWith("/js/") || path.StartsWith("/favicon") || path.StartsWith("/images/"))
+        {
+            await next();
+            return;
+        }
+
+        var method = context.Request.Method;
+        var query = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : string.Empty;
+        var requestId = context.TraceIdentifier;
+        var stopwatch = Stopwatch.StartNew();
+        string? formSummary = null;
+
+        if (HttpMethods.IsPost(method) && context.Request.HasFormContentType)
+        {
+            var form = await context.Request.ReadFormAsync();
+            var items = form
+                .Where(kvp => kvp.Key != "__RequestVerificationToken")
+                .Select(kvp =>
+                {
+                    var value = ShouldMaskField(kvp.Key)
+                        ? "***"
+                        : TruncateForLog(kvp.Value.ToString(), 80);
+                    return $"{kvp.Key}={value}";
+                })
+                .Take(12)
+                .ToArray();
+            formSummary = string.Join("&", items);
+        }
+
+        context.Response.OnStarting(() =>
+        {
+            var routeValues = context.GetRouteData().Values;
+            var controller = routeValues.TryGetValue("controller", out var c) ? c?.ToString() ?? string.Empty : string.Empty;
+            var action = routeValues.TryGetValue("action", out var a) ? a?.ToString() ?? string.Empty : string.Empty;
+
+            context.Response.Headers["X-Debug-Request-Id"] = requestId;
+            context.Response.Headers["X-Debug-Controller"] = controller;
+            context.Response.Headers["X-Debug-Action"] = action;
+
+            return Task.CompletedTask;
+        });
+
+        await next();
+        stopwatch.Stop();
+
+        var statusCode = context.Response.StatusCode;
+        var endpoint = context.GetEndpoint()?.DisplayName ?? "(no-endpoint)";
+
+        if (!string.IsNullOrWhiteSpace(formSummary))
+        {
+            requestDebugLogger.LogInformation(
+                "REQ {RequestId} {Method} {Path}{Query} => {StatusCode} ({ElapsedMs}ms) {Endpoint} | FORM {FormSummary}",
+                requestId,
+                method,
+                path,
+                query,
+                statusCode,
+                stopwatch.ElapsedMilliseconds,
+                endpoint,
+                formSummary);
+        }
+        else
+        {
+            requestDebugLogger.LogInformation(
+                "REQ {RequestId} {Method} {Path}{Query} => {StatusCode} ({ElapsedMs}ms) {Endpoint}",
+                requestId,
+                method,
+                path,
+                query,
+                statusCode,
+                stopwatch.ElapsedMilliseconds,
+                endpoint);
+        }
+    });
+
     app.UseAuthorization();
 
     // ========================================
@@ -168,4 +328,30 @@ catch (Exception ex)
 finally
 {
     LogManager.Shutdown();
+}
+
+static string TruncateForLog(string value, int maxLength)
+{
+    if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
+    {
+        return value;
+    }
+
+    return value[..maxLength] + "...";
+}
+
+static bool ShouldMaskField(string key)
+{
+    if (string.IsNullOrWhiteSpace(key))
+    {
+        return false;
+    }
+
+    var normalizedKey = key.ToLowerInvariant();
+    return normalizedKey.Contains("password")
+        || normalizedKey.Contains("pwd")
+        || normalizedKey.Contains("secret")
+        || normalizedKey.Contains("token")
+        || normalizedKey.Contains("apikey")
+        || normalizedKey.Contains("api_key");
 }

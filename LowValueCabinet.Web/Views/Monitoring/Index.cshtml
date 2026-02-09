@@ -13,6 +13,7 @@
     </div>
 </div>
 
+<div id="monitoringActionAlert" class="alert d-none" role="alert"></div>
 
 <!-- Tab 导航 -->
 <ul class="nav nav-tabs mb-3" id="monitoringTabs" role="tablist">
@@ -71,26 +72,101 @@
 
     <!-- Tab5: 策略配置 -->
     <div class="tab-pane fade" id="strategy" role="tabpanel">
-        @await Html.PartialAsync("_StrategyTab", Model.Strategies)
+        @await Html.PartialAsync("_StrategyTab", Model)
     </div>
 </div>
 
 @section Scripts {
     <script>
-        // 保持 Tab 状态
-        document.addEventListener('DOMContentLoaded', function() {
-            var activeTab = localStorage.getItem('monitoringActiveTab');
+        document.addEventListener('DOMContentLoaded', function () {
+            const defaultActiveTab = '@Model.ActiveTab';
+            const alertBox = document.getElementById('monitoringActionAlert');
+
+            const showAlert = (message, type) => {
+                if (!alertBox) {
+                    return;
+                }
+
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+            };
+
+            const parseJsonSafe = async (response) => {
+                try {
+                    return await response.json();
+                } catch {
+                    return null;
+                }
+            };
+
+            // 保持 Tab 状态
+            const tabIdMap = {
+                overview: '#overview-tab',
+                alerts: '#alerts-tab',
+                apply: '#apply-tab',
+                replenish: '#replenish-tab',
+                strategy: '#strategy-tab'
+            };
+
+            const searchParams = new URLSearchParams(window.location.search);
+            const requestedTab = searchParams.get('activeTab') || defaultActiveTab;
+            const activeTab = tabIdMap[requestedTab] || localStorage.getItem('monitoringActiveTab');
             if (activeTab) {
-                var tab = document.querySelector(activeTab);
+                const tab = document.querySelector(activeTab);
                 if (tab) {
                     new bootstrap.Tab(tab).show();
                 }
             }
-        });
 
-        document.querySelectorAll('#monitoringTabs button').forEach(function(tab) {
-            tab.addEventListener('shown.bs.tab', function(e) {
-                localStorage.setItem('monitoringActiveTab', '#' + e.target.id);
+            document.querySelectorAll('#monitoringTabs button').forEach(function (tab) {
+                tab.addEventListener('shown.bs.tab', function (e) {
+                    localStorage.setItem('monitoringActiveTab', '#' + e.target.id);
+                });
+            });
+
+            document.addEventListener('click', async function (event) {
+                const button = event.target.closest('.js-manual-apply-action');
+                if (!button) {
+                    return;
+                }
+
+                event.preventDefault();
+                if (button.disabled) {
+                    return;
+                }
+
+                button.disabled = true;
+                showAlert('正在创建申领单，请稍候...', 'info');
+
+                try {
+                    const response = await fetch('/api/ApplyApi/manual-apply', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            cabinetGroupId: Number(button.dataset.cabinetGroupId),
+                            subCode: button.dataset.subCode
+                        })
+                    });
+
+                    const data = await parseJsonSafe(response);
+                    if (!response.ok || !data?.success) {
+                        const message = data?.message || `HTTP ${response.status}`;
+                        throw new Error(message);
+                    }
+
+                    showAlert(data.message || '申领单已创建', 'success');
+                    window.setTimeout(() => {
+                        window.location.reload();
+                    }, 800);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : '未知错误';
+                    showAlert(`手动申领失败：${message}`, 'danger');
+                } finally {
+                    button.disabled = false;
+                }
             });
         });
     </script>

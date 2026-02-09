@@ -77,11 +77,11 @@ public class AutoApplyWorker : BackgroundService
             return;
         }
 
-        _logger.LogInformation("开始执行自动申领...");
+        _logger.LogInformation("开始执行自动申领（触发模式={TriggerMode}）...", settings.TriggerMode);
 
-        // 执行自动申领
+        // 执行自动申领，传递触发模式
         var applyService = scope.ServiceProvider.GetRequiredService<IApplyService>();
-        var result = await applyService.AutoApplyForShortageAsync();
+        var result = await applyService.AutoApplyForShortageAsync(settings.TriggerMode);
 
         // 更新最后执行时间
         settings.LastExecuteTime = DateTime.Now;

@@ -533,8 +533,8 @@ namespace LowValueCabinet.Infrastructure.Migrations
                     b.Property<string>("SellPkgUnit")
                         .HasColumnType("TEXT");
 
-                    b.Property<double?>("SellPkgUnitNum")
-                        .HasColumnType("REAL");
+                    b.Property<int?>("SellPkgUnitNum")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Spec")
                         .HasMaxLength(200)
@@ -900,6 +900,9 @@ namespace LowValueCabinet.Infrastructure.Migrations
                     b.Property<byte>("Priority")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("QuantityMode")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SevereShortageLine")
                         .HasColumnType("INTEGER");
 
@@ -1024,6 +1027,9 @@ namespace LowValueCabinet.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TimeMode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TriggerMode")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("UpdatedAt")

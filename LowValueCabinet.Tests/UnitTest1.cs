@@ -264,7 +264,7 @@ public class InventoryUpdateUseCaseTests
         public Task<MonitoringStrategy?> GetStrategyAsync(int cabinetGroupId, string subCode)
             => Task.FromResult<MonitoringStrategy?>(null);
 
-        public Task<Result> UpdateStrategyAsync(int cabinetGroupId, string subCode, int warningLine, int severeShortageLine)
+        public Task<Result> UpdateStrategyAsync(int cabinetGroupId, string subCode, UpdateMonitoringStrategyRequest request)
             => Task.FromResult(Result.Success());
     }
 

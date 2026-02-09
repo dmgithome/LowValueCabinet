@@ -239,6 +239,13 @@ public class CabinetService : ICabinetService
         if (!cabinetExists)
             return Result.Failure<Weight>("货柜不存在");
 
+        if (!TextRules.TryNormalizeMac(weight.SensorId, out var normalizedSensorId))
+        {
+            return Result.Failure<Weight>("传感器ID必须是标准MAC格式（AA:BB:CC:DD:EE:FF）");
+        }
+
+        weight.SensorId = normalizedSensorId;
+        weight.Name = TextRules.NormalizeWeightName(weight.Name, normalizedSensorId);
         weight.CreatedAt = DateTime.Now;
         weight.UpdatedAt = DateTime.Now;
 
@@ -255,8 +262,15 @@ public class CabinetService : ICabinetService
         if (existing == null)
             return Result.Failure("货位不存在");
 
-        existing.Name = weight.Name;
-        existing.SensorId = weight.SensorId;
+        if (!TextRules.TryNormalizeMac(weight.SensorId, out var normalizedSensorId))
+        {
+            return Result.Failure("传感器ID必须是标准MAC格式（AA:BB:CC:DD:EE:FF）");
+        }
+
+        var normalizedName = TextRules.NormalizeWeightName(weight.Name, normalizedSensorId);
+
+        existing.Name = normalizedName;
+        existing.SensorId = normalizedSensorId;
         existing.SensorThreshold = weight.SensorThreshold;
         existing.Offset = weight.Offset;
         existing.Scale = weight.Scale;
@@ -270,7 +284,7 @@ public class CabinetService : ICabinetService
 
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("更新货位: {Name}", weight.Name);
+        _logger.LogInformation("更新货位: {Name}", normalizedName);
         return Result.Success();
     }
 

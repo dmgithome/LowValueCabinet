@@ -127,6 +127,11 @@ public class SetAutoApplication
     public bool Enabled { get; set; }
 
     /// <summary>
+    /// 触发模式（0=预警线触发，1=时间触发，2=预警线+时间 AND）
+    /// </summary>
+    public int TriggerMode { get; set; }
+
+    /// <summary>
     /// 时间模式（0=按间隔，1=按时间点，2=按周）
     /// </summary>
     public int TimeMode { get; set; }

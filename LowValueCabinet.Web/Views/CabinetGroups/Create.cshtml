@@ -10,7 +10,9 @@
 
 <div class="card">
     <div class="card-body">
-        <form asp-action="Create" method="post">
+        <div id="saveCabinetGroupAlert" class="alert d-none" role="alert"></div>
+
+        <form id="cabinetGroupCreateForm" asp-action="Create" method="post">
             @Html.AntiForgeryToken()
 
             <div class="row">
@@ -55,7 +57,7 @@
             </div>
 
             <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary">
+                <button id="saveCabinetGroupBtn" type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg me-1"></i>保存
                 </button>
                 <a asp-action="Index" class="btn btn-secondary">
@@ -73,4 +75,86 @@
         <strong>提示：</strong>尚未同步 SPD 仓库数据。请先前往
         <a asp-controller="Spd" asp-action="Repositories">SPD 同步</a> 页面同步仓库数据。
     </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById("cabinetGroupCreateForm");
+            const saveButton = document.getElementById("saveCabinetGroupBtn");
+            const alertBox = document.getElementById("saveCabinetGroupAlert");
+
+            if (!form || !saveButton || !alertBox) {
+                return;
+            }
+
+            const showAlert = (message, type) => {
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+            };
+
+            const parseJsonSafe = async (response) => {
+                try {
+                    return await response.json();
+                } catch {
+                    return null;
+                }
+            };
+
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+
+                const name = (form.querySelector("[name='CabinetGroup.Name']")?.value ?? "").trim();
+                const code = form.querySelector("[name='CabinetGroup.Code']")?.value ?? "";
+                const depName = form.querySelector("[name='CabinetGroup.DepName']")?.value ?? "";
+                const depLocation = form.querySelector("[name='CabinetGroup.DepLocation']")?.value ?? "";
+                const location = form.querySelector("[name='CabinetGroup.Location']")?.value ?? "";
+                const rpId = Number(form.querySelector("[name='CabinetGroup.RpId']")?.value ?? "0");
+                const isActive = Boolean(form.querySelector("[name='CabinetGroup.IsActive']")?.checked);
+
+                if (!name) {
+                    showAlert("请填写货架组名称", "warning");
+                    return;
+                }
+
+                saveButton.disabled = true;
+                showAlert("正在保存并绑定仓库，请稍候...", "info");
+
+                try {
+                    const response = await fetch("/api/SpdApi/cabinet-groups", {
+                        method: "POST",
+                        headers: {
+                            Accept: "application/json",
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            name,
+                            code,
+                            rpId,
+                            location,
+                            depName,
+                            depLocation,
+                            isActive
+                        })
+                    });
+
+                    const data = await parseJsonSafe(response);
+                    if (!response.ok || !data?.success) {
+                        const message = data?.message || `HTTP ${response.status}`;
+                        throw new Error(message);
+                    }
+
+                    showAlert(data.message || "货架组创建成功", "success");
+                    window.setTimeout(() => {
+                        window.location.href = data?.data?.redirectUrl || "/CabinetGroups";
+                    }, 600);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : "未知错误";
+                    showAlert(`保存失败：${message}`, "danger");
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
+        })();
+    </script>
 }

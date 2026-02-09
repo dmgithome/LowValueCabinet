@@ -71,11 +71,12 @@
                                 <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-outline-primary">详情</a>
                                 @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)
                                 {
-                                    <form asp-action="ManualApply" method="post" class="d-inline">
-                                        <input type="hidden" name="cabinetGroupId" value="@item.CabinetGroupId" />
-                                        <input type="hidden" name="subCode" value="@item.SubCode" />
-                                        <button type="submit" class="btn btn-outline-success">手动申领</button>
-                                    </form>
+                                    <button type="button"
+                                            class="btn btn-outline-success js-manual-apply-action"
+                                            data-cabinet-group-id="@item.CabinetGroupId"
+                                            data-sub-code="@item.SubCode">
+                                        手动申领
+                                    </button>
                                 }
                             </div>
                         </td>

@@ -330,7 +330,7 @@ public class SpdService : ISpdService
                 local.ProcPkgUnitNum = spdItem.ProcPkgUnitNum;
                 local.ProcPkgUnit = spdItem.ProcPkgUnit;
                 local.SellPkgSpec = spdItem.SellPkgSpec;
-                local.SellPkgUnitNum = spdItem.SellPkgUnitNum;
+                local.SellPkgUnitNum = (int?)spdItem.SellPkgUnitNum;
                 local.SellPkgUnit = spdItem.SellPkgUnit;
                 local.HospId = spdItem.HospId;
                 local.UnitWeight = spdItem.UnitWeight;
@@ -379,7 +379,7 @@ public class SpdService : ISpdService
             ProcPkgUnitNum = s.ProcPkgUnitNum,
             ProcPkgUnit = s.ProcPkgUnit,
             SellPkgSpec = s.SellPkgSpec,
-            SellPkgUnitNum = s.SellPkgUnitNum,
+            SellPkgUnitNum = (int?)s.SellPkgUnitNum,
             SellPkgUnit = s.SellPkgUnit,
             HospId = s.HospId,
             UnitWeight = s.UnitWeight,

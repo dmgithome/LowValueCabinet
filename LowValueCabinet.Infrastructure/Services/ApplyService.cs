@@ -38,21 +38,22 @@ public class ApplyService : IApplyService
     // 自动申领
     // ========================================
 
-    public async Task<Result<AutoApplyResult>> AutoApplyForShortageAsync()
+    public async Task<Result<AutoApplyResult>> AutoApplyForShortageAsync(int triggerMode = 0)
     {
         var result = new AutoApplyResult();
 
         try
         {
-            // 1. 筛选候选监控项
-            var candidates = await GetAutoApplyCandidatesAsync();
+            // 1. 根据触发模式筛选候选监控项
+            var candidates = await GetAutoApplyCandidatesAsync(triggerMode, result.Errors);
             if (!candidates.Any())
             {
-                _logger.LogInformation("自动申领：没有需要申领的监控项");
+                _logger.LogInformation("自动申领：没有需要申领的监控项（触发模式={TriggerMode}）", triggerMode);
                 return Result.Success(result);
             }
 
-            _logger.LogInformation("自动申领：找到 {Count} 个候选监控项", candidates.Count);
+            _logger.LogInformation("自动申领：找到 {Count} 个候选监控项（触发模式={TriggerMode}）",
+                candidates.Count, triggerMode);
 
             // 2. 按货架组分组
             var groupedCandidates = candidates.GroupBy(c => c.CabinetGroupId);
@@ -112,16 +113,29 @@ public class ApplyService : IApplyService
     /// <summary>
     /// 获取自动申领候选监控项
     /// </summary>
-    private async Task<List<MonitoringItem>> GetAutoApplyCandidatesAsync()
+    /// <param name="triggerMode">触发模式：0=预警线，1=时间，2=预警线+时间 AND</param>
+    private async Task<List<MonitoringItem>> GetAutoApplyCandidatesAsync(int triggerMode, ICollection<string>? errors)
     {
         var now = DateTime.Now;
 
-        // 获取所有处于 WarningPendingApply 状态的监控项
-        var monitoringItems = await _context.MonitoringItems
-            .Where(m => m.IsInPool
-                && m.LifecycleState == LifecycleState.WarningPendingApply
-                && m.Severity != Severity.Normal)
-            .ToListAsync();
+        List<MonitoringItem> monitoringItems;
+
+        if (triggerMode == 1)
+        {
+            // 时间触发：扫描所有在池中的监控项，不限制 LifecycleState/Severity
+            monitoringItems = await _context.MonitoringItems
+                .Where(m => m.IsInPool)
+                .ToListAsync();
+        }
+        else
+        {
+            // 预警线触发（0）或 预警线+时间 AND（2）：只取已跌破预警线的项
+            monitoringItems = await _context.MonitoringItems
+                .Where(m => m.IsInPool
+                    && m.LifecycleState == LifecycleState.WarningPendingApply
+                    && m.Severity != Severity.Normal)
+                .ToListAsync();
+        }
 
         if (!monitoringItems.Any())
         {
@@ -137,6 +151,15 @@ public class ApplyService : IApplyService
 
         var strategyMap = strategyList.ToDictionary(s => (s.CabinetGroupId, s.SubCode));
 
+        // 时间触发模式需要查 Goods 以获取 SellPkgUnitNum（用于后续判断是否需要补货）
+        Dictionary<string, Domain.Entities.Inventory.Goods>? goodsMap = null;
+        if (triggerMode == 1)
+        {
+            goodsMap = await _context.Goods
+                .Where(g => subCodes.Contains(g.SubCode))
+                .ToDictionaryAsync(g => g.SubCode);
+        }
+
         var candidates = new List<MonitoringItem>();
 
         foreach (var item in monitoringItems)
@@ -145,6 +168,18 @@ public class ApplyService : IApplyService
             strategyMap.TryGetValue((item.CabinetGroupId, item.SubCode), out var strategy);
             if (strategy == null)
                 continue;
+
+            if (strategy.DefaultNeedNumber <= 0)
+            {
+                var message = BuildApplyQuantityNotConfiguredMessage(item.SubCode);
+                _logger.LogWarning(
+                    "自动申领跳过监控项 {CabinetGroupId}/{SubCode}: {Message}",
+                    item.CabinetGroupId,
+                    item.SubCode,
+                    message);
+                errors?.Add($"货架组 {item.CabinetGroupId} 商品 {item.SubCode}: {message}");
+                continue;
+            }
 
             // 检查是否启用自动申领
             if (!strategy.IsAutoApplyEnabled)
@@ -161,6 +196,24 @@ public class ApplyService : IApplyService
                         item.CabinetGroupId, item.SubCode);
                     continue;
                 }
+            }
+
+            // 时间触发模式下，根据 QuantityMode 判断是否需要补货
+            if (triggerMode == 1)
+            {
+                if (strategy.QuantityMode == 1)
+                {
+                    // 目标库存 - 当前库存，若 <= 0 则不需要补货
+                    var targetQty = strategy.DefaultNeedNumber;
+                    if (targetQty - item.CurrentTotal <= 0)
+                    {
+                        _logger.LogDebug(
+                            "监控项 {CabinetGroupId}/{SubCode} 当前库存 {Current} >= 目标 {Target}，不需要补货",
+                            item.CabinetGroupId, item.SubCode, item.CurrentTotal, targetQty);
+                        continue;
+                    }
+                }
+                // QuantityMode 0 (固定数量) 时间触发：直接作为候选
             }
 
             candidates.Add(item);
@@ -270,6 +323,9 @@ public class ApplyService : IApplyService
     {
         try
         {
+            if (quantity <= 0)
+                return Result.Failure<ApplyOrder>(BuildApplyQuantityNotConfiguredMessage(subCode));
+
             var cabinetGroup = await _context.CabinetGroups.FindAsync(cabinetGroupId);
             if (cabinetGroup == null)
                 return Result.Failure<ApplyOrder>("货架组不存在");
@@ -540,14 +596,44 @@ public class ApplyService : IApplyService
             goodsMap.TryGetValue(monitoringItem.SubCode, out var goods);
             strategyMap.TryGetValue((monitoringItem.CabinetGroupId, monitoringItem.SubCode), out var strategy);
 
-            // 计算申领数量
-            var quantity = strategy?.DefaultNeedNumber ?? 10;
-            if (quantity <= 0)
+            if (strategy == null || strategy.DefaultNeedNumber <= 0)
             {
-                // 如果没有配置默认数量，使用预警线减去当前库存
-                var warningLine = strategy?.WarningLine ?? 10;
-                quantity = Math.Max(warningLine - monitoringItem.CurrentTotal, 1);
+                _logger.LogWarning(
+                    "创建申领单时跳过商品 {CabinetGroupId}/{SubCode}: {Message}",
+                    monitoringItem.CabinetGroupId,
+                    monitoringItem.SubCode,
+                    BuildApplyQuantityNotConfiguredMessage(monitoringItem.SubCode));
+                continue;
             }
+
+            // 根据 QuantityMode 计算申领数量
+            int quantity;
+            var quantityMode = strategy.QuantityMode;
+
+            if (quantityMode == 1)
+            {
+                // 模式1：目标库存 - 当前库存
+                var targetStock = strategy.DefaultNeedNumber;
+                quantity = targetStock - monitoringItem.CurrentTotal;
+                if (quantity <= 0)
+                {
+                    _logger.LogDebug(
+                        "创建申领单时跳过商品 {CabinetGroupId}/{SubCode}，当前库存 {Current} 已满足目标库存 {Target}",
+                        monitoringItem.CabinetGroupId,
+                        monitoringItem.SubCode,
+                        monitoringItem.CurrentTotal,
+                        targetStock);
+                    continue;
+                }
+            }
+            else
+            {
+                // 模式0：固定数量
+                quantity = strategy.DefaultNeedNumber;
+            }
+
+            // 按销售包装数量的整数倍向上取整
+            quantity = RoundUpToPackageMultiple(quantity, goods?.SellPkgUnitNum);
 
             var item = new ApplyItem
             {
@@ -565,6 +651,9 @@ public class ApplyService : IApplyService
 
             order.Items.Add(item);
         }
+
+        if (!order.Items.Any())
+            throw new InvalidOperationException("没有可申领的商品，请先配置申领数量");
 
         _context.ApplyOrders.Add(order);
         await _context.SaveChangesAsync();
@@ -702,5 +791,22 @@ public class ApplyService : IApplyService
     private static string GenerateOrderCode()
     {
         return $"KSSL{DateTime.Now:yyyyMMddHHmmssfff}";
+    }
+
+    /// <summary>
+    /// 将数量向上取整为销售包装数量的整数倍
+    /// </summary>
+    private static int RoundUpToPackageMultiple(int quantity, int? sellPkgUnitNum)
+    {
+        if (!sellPkgUnitNum.HasValue || sellPkgUnitNum.Value <= 1)
+            return quantity;
+
+        var pkg = sellPkgUnitNum.Value;
+        return (int)Math.Ceiling((double)quantity / pkg) * pkg;
+    }
+
+    private static string BuildApplyQuantityNotConfiguredMessage(string subCode)
+    {
+        return $"商品 {subCode} 的申领数量未配置，请先在监控中心-策略配置中维护申领数量";
     }
 }

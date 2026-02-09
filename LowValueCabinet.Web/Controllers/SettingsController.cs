@@ -2,6 +2,7 @@ using LowValueCabinet.Domain.Entities.Integration;
 using LowValueCabinet.Domain.Entities.Settings;
 using LowValueCabinet.Infrastructure.Data;
 using LowValueCabinet.Infrastructure.Services;
+using LowValueCabinet.Web.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,13 +27,20 @@ public class SettingsController : Controller
     /// </summary>
     public async Task<IActionResult> Index()
     {
+        var systemConfigs = await _context.SystemConfigs
+            .OrderBy(c => c.Key)
+            .ToListAsync();
+        var debugPanelConfig = systemConfigs.FirstOrDefault(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled);
+
         var viewModel = new SettingsViewModel
         {
             Endpoints = await _context.IntegrationEndpoints.ToListAsync(),
             BackLightSetting = await _context.SetBackLights.FirstOrDefaultAsync() ?? new SetBackLight(),
             SpdSyncSetting = await _context.SetSpdSyncTimeIntervals.FirstOrDefaultAsync() ?? new SetSPDSyncTimeInterval(),
             AutoApplySetting = await _context.SetAutoApplications.FirstOrDefaultAsync() ?? new SetAutoApplication(),
-            SystemConfigs = await _context.SystemConfigs.ToListAsync()
+            SystemConfigs = systemConfigs,
+            UiDebugPanelEnabled = debugPanelConfig?.BoolValue ?? false,
+            UiDebugPanelUpdatedAt = debugPanelConfig?.UpdatedAt
         };
 
         return View(viewModel);
@@ -195,6 +203,7 @@ public class SettingsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveAutoApply(
         bool enabled,
+        int triggerMode,
         int timeMode,
         int intervalMinutes,
         string? executeTimePoints,
@@ -208,6 +217,7 @@ public class SettingsController : Controller
         }
 
         setting.Enabled = enabled;
+        setting.TriggerMode = triggerMode;
         setting.TimeMode = timeMode;
         setting.IntervalMinutes = intervalMinutes;
         setting.ExecuteTimePoints = executeTimePoints;
@@ -250,6 +260,41 @@ public class SettingsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>
+    /// 保存前端调试窗口开关。
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveDebugPanel()
+    {
+        var enabled = Request.Form["enabled"]
+            .Any(v => string.Equals(v, "true", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(v, "1", StringComparison.OrdinalIgnoreCase));
+
+        var config = await _context.SystemConfigs
+            .FirstOrDefaultAsync(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled);
+
+        if (config == null)
+        {
+            config = new SystemConfig { Key = SystemConfigKeys.UiDebugPanelEnabled };
+            _context.SystemConfigs.Add(config);
+        }
+
+        config.BoolValue = enabled;
+        config.StringValue = null;
+        config.NumberValue = null;
+        config.Description = "是否允许前端开启请求调试窗口（debug=1）";
+        config.UpdatedAt = DateTime.Now;
+
+        await _context.SaveChangesAsync();
+        TempData["Success"] = enabled
+            ? "已启用请求调试窗口（允许使用 debug=1）"
+            : "已关闭请求调试窗口（强制不显示）";
+
+        return Redirect($"{Url.Action(nameof(Index))}#system");
+    }
+
     #endregion
 }
 
@@ -263,4 +308,6 @@ public class SettingsViewModel
     public SetSPDSyncTimeInterval SpdSyncSetting { get; set; } = new();
     public SetAutoApplication AutoApplySetting { get; set; } = new();
     public List<SystemConfig> SystemConfigs { get; set; } = new();
+    public bool UiDebugPanelEnabled { get; set; }
+    public DateTime? UiDebugPanelUpdatedAt { get; set; }
 }

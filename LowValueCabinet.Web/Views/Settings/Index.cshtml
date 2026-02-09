@@ -143,6 +143,18 @@
                         </div>
 
                         <div class="mb-3">
+                            <label class="form-label">触发模式</label>
+                            <select name="triggerMode" class="form-select" id="triggerModeSelect">
+                                <option value="0" selected="@(Model.AutoApplySetting.TriggerMode == 0)">预警线触发</option>
+                                <option value="1" selected="@(Model.AutoApplySetting.TriggerMode == 1)">时间触发</option>
+                                <option value="2" selected="@(Model.AutoApplySetting.TriggerMode == 2)">预警线 + 时间（同时满足）</option>
+                            </select>
+                            <small class="text-muted">
+                                预警线：仅处理低于预警线的项；时间：定时补货所有项；预警线+时间：到指定时间且低于预警线
+                            </small>
+                        </div>
+
+                        <div class="mb-3" id="timeModeGroup">
                             <label class="form-label">时间模式</label>
                             <select name="timeMode" class="form-select" id="timeModeSelect">
                                 <option value="0" selected="@(Model.AutoApplySetting.TimeMode == 0)">按间隔执行</option>
@@ -267,6 +279,33 @@
             <div class="card border-top-0 rounded-top-0">
                 <div class="card-body">
                     <h5 class="card-title mb-4">系统配置</h5>
+
+                    <div class="card bg-light mb-4">
+                        <div class="card-body">
+                            <h6 class="card-subtitle mb-3 text-muted">请求调试窗口开关</h6>
+                            <form method="post" asp-action="SaveDebugPanel" class="d-flex flex-column gap-3">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="enabled" value="false" />
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="debugPanelEnabled"
+                                           name="enabled" value="true" checked="@Model.UiDebugPanelEnabled" />
+                                    <label class="form-check-label" for="debugPanelEnabled">
+                                        允许前端开启请求调试窗口（debug=1）
+                                    </label>
+                                </div>
+                                <small class="text-muted">
+                                    关闭后，页面右下角调试窗口将被系统级禁用，浏览器里已有的调试标记也会自动失效。
+                                    @if (Model.UiDebugPanelUpdatedAt.HasValue)
+                                    {
+                                        <span class="ms-2">上次更新：@Model.UiDebugPanelUpdatedAt.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                                    }
+                                </small>
+                                <div>
+                                    <button type="submit" class="btn btn-primary btn-sm">保存调试窗口开关</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
 
                     <table class="table table-striped">
                         <thead>
@@ -406,21 +445,23 @@
 
 @section Scripts {
     <script>
-        // 时间模式切换
-        document.getElementById('timeModeSelect').addEventListener('change', function() {
-            var mode = this.value;
-            document.getElementById('intervalGroup').style.display = mode === '0' ? 'block' : 'none';
-            document.getElementById('timePointsGroup').style.display = mode === '1' ? 'block' : 'none';
-            document.getElementById('weekDaysGroup').style.display = mode === '2' ? 'block' : 'none';
-        });
+        // 根据触发模式和时间模式联动显示/隐藏
+        function updateTimeFieldsVisibility() {
+            var triggerMode = document.getElementById('triggerModeSelect').value;
+            var timeMode = document.getElementById('timeModeSelect').value;
+            var needsTime = triggerMode === '1' || triggerMode === '2';
 
-        // 初始化时间模式显示
-        (function() {
-            var mode = document.getElementById('timeModeSelect').value;
-            document.getElementById('intervalGroup').style.display = mode === '0' ? 'block' : 'none';
-            document.getElementById('timePointsGroup').style.display = mode === '1' ? 'block' : 'none';
-            document.getElementById('weekDaysGroup').style.display = mode === '2' ? 'block' : 'none';
-        })();
+            document.getElementById('timeModeGroup').style.display = needsTime ? 'block' : 'none';
+            document.getElementById('intervalGroup').style.display = needsTime && timeMode === '0' ? 'block' : 'none';
+            document.getElementById('timePointsGroup').style.display = needsTime && timeMode === '1' ? 'block' : 'none';
+            document.getElementById('weekDaysGroup').style.display = needsTime && timeMode === '2' ? 'block' : 'none';
+        }
+
+        document.getElementById('triggerModeSelect').addEventListener('change', updateTimeFieldsVisibility);
+        document.getElementById('timeModeSelect').addEventListener('change', updateTimeFieldsVisibility);
+
+        // 初始化
+        updateTimeFieldsVisibility();
 
         // 编辑端点模态框数据填充
         var editEndpointModal = document.getElementById('editEndpointModal');

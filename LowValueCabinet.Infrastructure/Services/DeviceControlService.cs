@@ -191,10 +191,11 @@ public class DeviceControlService : IDeviceControlService
             .Include(c => c.Weights)
             .FirstOrDefaultAsync(c => c.SdCode == cabinetMac);
 
-        var usedSensorIds = cabinet?.Weights
-            .Where(w => !string.IsNullOrEmpty(w.SensorId))
-            .Select(w => w.SensorId)
-            .ToList() ?? new List<string?>();
+        var usedSensorIdSet = (cabinet?.Weights
+            .Where(w => !string.IsNullOrWhiteSpace(w.SensorId))
+            .Select(w => w.SensorId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase))
+            ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         return sensors.Select(s => new DiscoveredWeight
         {
@@ -205,7 +206,7 @@ public class DeviceControlService : IDeviceControlService
             SubCode = s.SubCode,
             FirmwareVersion = s.FirmwareVersion,
             DiscoveredAt = s.DiscoveredAt,
-            IsUsed = usedSensorIds.Contains(s.SensorId)
+            IsUsed = usedSensorIdSet.Contains(s.SensorId ?? string.Empty)
         }).ToList();
     }
 
@@ -358,14 +359,10 @@ public class DeviceControlService : IDeviceControlService
 
     public async Task<Result> SetBackLightAsync(string cabinetMac, bool lightOn)
     {
-        // 旧项目协议：msgType=setWeightInfo + backLightMode
-        // 额外字段：cabinetMac + sensorid=broadcast
-        var command = new
+        var command = new BackLightCommand
         {
-            msgType = "setWeightInfo",
-            cabinetMac = cabinetMac,
-            sensorid = "broadcast",
-            backLightMode = lightOn
+            CabinetMac = cabinetMac,
+            BackLightMode = lightOn
         };
 
         var payload = JsonSerializer.Serialize(command, JsonOptions) + "\r\n";
@@ -420,7 +417,8 @@ public class DeviceControlService : IDeviceControlService
         var command1 = new RebootCommand
         {
             MsgType = "meshNodeReboot",
-            CabinetMac = cabinetMac
+            CabinetMac = cabinetMac,
+            SensorId = "broadcast"
         };
         var payload1 = JsonSerializer.Serialize(command1, JsonOptions);
         await PublishToCabinetAsync(cabinetMac, $"meshMsg/to/{cabinetMac}", payload1);
@@ -430,7 +428,8 @@ public class DeviceControlService : IDeviceControlService
         var command2 = new RebootCommand
         {
             MsgType = "sUartGateNodeReboot",
-            CabinetMac = cabinetMac
+            CabinetMac = cabinetMac,
+            SensorId = "broadcast"
         };
         var payload2 = JsonSerializer.Serialize(command2, JsonOptions);
         var result = await PublishToCabinetAsync(cabinetMac, $"meshMsg/to/{cabinetMac}", payload2);

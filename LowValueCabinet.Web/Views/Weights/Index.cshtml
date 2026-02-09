@@ -225,7 +225,10 @@
         {
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                        <span class="badge bg-secondary" id="discoveredCountBadge">共 @discoveredWeights.Count 个</span>
+                    </div>
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
                             <i class="bi bi-search me-1"></i>扫描
@@ -369,6 +372,15 @@
                 });
         }
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function refreshWeightList() {
             if (!cabinetMac) return;
 
@@ -376,6 +388,11 @@
                 .then(response => response.json())
                 .then(weights => {
                     var container = document.getElementById('weightListContainer');
+                    var countBadge = document.getElementById('discoveredCountBadge');
+                    if (countBadge) {
+                        countBadge.textContent = `共 ${weights.length} 个`;
+                    }
+
                     if (weights.length === 0) {
                         container.innerHTML = `
                             <div class="empty-state py-4">
@@ -390,8 +407,13 @@
                     weights.forEach(function(weight) {
                         var disabled = weight.isUsed ? 'disabled' : '';
                         var badge = weight.isUsed ? '<span class="badge bg-secondary ms-2">已添加</span>' : '';
-                        var checkbox = weight.isUsed ? '' : `<input type="checkbox" class="form-check-input me-2 weight-checkbox" value="${weight.sensorId}" />`;
-                        var subCodeInfo = weight.subCode ? ` | 编码: ${weight.subCode}` : '';
+
+                        var sensorIdRaw = weight.sensorId ?? '';
+                        var sensorIdText = escapeHtml(sensorIdRaw);
+                        var sensorIdAttr = escapeHtml(sensorIdRaw);
+
+                        var checkbox = weight.isUsed ? '' : `<input type="checkbox" class="form-check-input me-2 weight-checkbox" value="${sensorIdAttr}" />`;
+                        var subCodeInfo = weight.subCode ? ` | 编码: ${escapeHtml(weight.subCode)}` : '';
 
                         html += `
                             <label class="list-group-item list-group-item-action ${disabled}">
@@ -400,11 +422,11 @@
                                         ${checkbox}
                                         <div>
                                             <h6 class="mb-1">
-                                                <code>${weight.sensorId}</code>
+                                                <code>${sensorIdText}</code>
                                                 ${badge}
                                             </h6>
                                             <small class="text-muted">
-                                                ${weight.name || '未命名'}${subCodeInfo}
+                                                ${escapeHtml(weight.name || '未命名')}${subCodeInfo}
                                             </small>
                                         </div>
                                     </div>

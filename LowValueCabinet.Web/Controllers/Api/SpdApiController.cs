@@ -1,4 +1,5 @@
 using LowValueCabinet.Application.Interfaces;
+using LowValueCabinet.Domain.Entities.Inventory;
 using LowValueCabinet.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,15 +14,18 @@ namespace LowValueCabinet.Web.Controllers.Api;
 public class SpdApiController : ControllerBase
 {
     private readonly ISpdService _spdService;
+    private readonly ICabinetService _cabinetService;
     private readonly AppDbContext _context;
     private readonly ILogger<SpdApiController> _logger;
 
     public SpdApiController(
         ISpdService spdService,
+        ICabinetService cabinetService,
         AppDbContext context,
         ILogger<SpdApiController> logger)
     {
         _spdService = spdService;
+        _cabinetService = cabinetService;
         _context = context;
         _logger = logger;
     }
@@ -154,5 +158,139 @@ public class SpdApiController : ControllerBase
             .ToListAsync();
 
         return Ok(endpoints);
+    }
+
+    /// <summary>
+    /// 创建货架组并绑定 SPD 仓库
+    /// </summary>
+    [HttpPost("cabinet-groups")]
+    public async Task<IActionResult> CreateCabinetGroup([FromBody] SaveCabinetGroupRequest request)
+    {
+        var validationMessage = ValidateSaveRequest(request);
+        if (validationMessage != null)
+        {
+            return BadRequest(new { success = false, message = validationMessage });
+        }
+
+        var group = new CabinetGroup
+        {
+            Name = request.Name.Trim(),
+            Code = NormalizeOptionalText(request.Code),
+            RpId = request.RpId,
+            Location = NormalizeOptionalText(request.Location),
+            DepName = NormalizeOptionalText(request.DepName),
+            DepLocation = NormalizeOptionalText(request.DepLocation),
+            IsActive = request.IsActive
+        };
+
+        if (request.RpId > 0)
+        {
+            var repo = await _context.RepositoryTrees.FirstOrDefaultAsync(r => r.RpId == request.RpId);
+            if (repo == null)
+            {
+                return BadRequest(new { success = false, message = "选择的 SPD 仓库不存在，请先同步仓库数据" });
+            }
+
+            group.BindRepName = repo.Name;
+        }
+
+        var result = await _cabinetService.CreateCabinetGroupAsync(group);
+        if (!result.IsSuccess)
+        {
+            return BadRequest(new { success = false, message = result.ErrorMessage });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            message = "货架组创建成功",
+            data = new
+            {
+                id = result.Data?.Id,
+                redirectUrl = "/CabinetGroups"
+            }
+        });
+    }
+
+    /// <summary>
+    /// 更新货架组的 SPD 仓库绑定
+    /// </summary>
+    [HttpPut("cabinet-groups/{id:int}")]
+    public async Task<IActionResult> UpdateCabinetGroup(int id, [FromBody] SaveCabinetGroupRequest request)
+    {
+        if (id <= 0)
+        {
+            return BadRequest(new { success = false, message = "货架组 ID 无效" });
+        }
+
+        var validationMessage = ValidateSaveRequest(request);
+        if (validationMessage != null)
+        {
+            return BadRequest(new { success = false, message = validationMessage });
+        }
+
+        string? bindRepName = null;
+        if (request.RpId > 0)
+        {
+            var repo = await _context.RepositoryTrees.FirstOrDefaultAsync(r => r.RpId == request.RpId);
+            if (repo == null)
+            {
+                return BadRequest(new { success = false, message = "选择的 SPD 仓库不存在，请先同步仓库数据" });
+            }
+
+            bindRepName = repo.Name;
+        }
+
+        var group = new CabinetGroup
+        {
+            Id = id,
+            Name = request.Name.Trim(),
+            Code = NormalizeOptionalText(request.Code),
+            RpId = request.RpId,
+            BindRepName = bindRepName,
+            Location = NormalizeOptionalText(request.Location),
+            DepName = NormalizeOptionalText(request.DepName),
+            DepLocation = NormalizeOptionalText(request.DepLocation),
+            IsActive = request.IsActive
+        };
+
+        var result = await _cabinetService.UpdateCabinetGroupAsync(group);
+        if (!result.IsSuccess)
+        {
+            return BadRequest(new { success = false, message = result.ErrorMessage });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            message = "货架组更新成功",
+            data = new { redirectUrl = "/CabinetGroups" }
+        });
+    }
+
+    private static string? ValidateSaveRequest(SaveCabinetGroupRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return "货架组名称不能为空";
+        }
+
+        return null;
+    }
+
+    private static string? NormalizeOptionalText(string? input)
+    {
+        return string.IsNullOrWhiteSpace(input) ? null : input.Trim();
+    }
+
+    public sealed class SaveCabinetGroupRequest
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Code { get; set; }
+        public int RpId { get; set; }
+        public string? Location { get; set; }
+        public string? DepName { get; set; }
+        public string? DepLocation { get; set; }
+        public bool IsActive { get; set; } = true;
     }
 }

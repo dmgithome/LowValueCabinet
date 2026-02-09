@@ -48,6 +48,11 @@ public class MonitoringStrategy
     public int DefaultNeedNumber { get; set; }
 
     /// <summary>
+    /// 补货数量模式（0=固定数量，1=目标库存-当前库存）
+    /// </summary>
+    public int QuantityMode { get; set; }
+
+    /// <summary>
     /// 优先级（1=高，2=中，3=低）
     /// </summary>
     public byte Priority { get; set; } = 2;

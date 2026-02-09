@@ -80,7 +80,7 @@ public class Goods
     /// <summary>
     /// 销售包装数量
     /// </summary>
-    public double? SellPkgUnitNum { get; set; }
+    public int? SellPkgUnitNum { get; set; }
 
     /// <summary>
     /// 销售包装单位

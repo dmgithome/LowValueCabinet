@@ -15,6 +15,7 @@
         </ol>
     </nav>
 
+    <div id="applyActionAlert" class="alert d-none" role="alert"></div>
 
     <div class="row">
         <!-- 基本信息 -->
@@ -82,27 +83,34 @@
                 <div class="card-body">
                     @if (Model.State == ApplyOrderState.Failed)
                     {
-                        <form method="post" asp-action="Retry" asp-route-id="@Model.Id" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-warning me-2">重试提交</button>
-                        </form>
+                        <button type="button"
+                                class="btn btn-warning me-2 js-apply-order-action"
+                                data-url="/api/ApplyApi/retry/@Model.Id"
+                                data-success="重试提交成功">
+                            重试提交
+                        </button>
                     }
 
                     @if (Model.State == ApplyOrderState.Submitted)
                     {
-                        <form method="post" asp-action="MarkCompleted" asp-route-id="@Model.Id" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-success me-2">标记完成</button>
-                        </form>
+                        <button type="button"
+                                class="btn btn-success me-2 js-apply-order-action"
+                                data-url="/api/ApplyApi/mark-completed/@Model.Id"
+                                data-success="已标记为完成">
+                            标记完成
+                        </button>
                     }
 
                     @if (Model.State == ApplyOrderState.Pending || Model.State == ApplyOrderState.Failed)
                     {
-                        <form method="post" asp-action="Cancel" asp-route-id="@Model.Id" class="d-inline"
-                              onsubmit="return confirm('确定要取消此申领单吗？');">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-danger">取消申领</button>
-                        </form>
+                        <button type="button"
+                                class="btn btn-outline-danger js-apply-order-action"
+                                data-url="/api/ApplyApi/cancel/@Model.Id"
+                                data-confirm="确定要取消此申领单吗？"
+                                data-success="申领单已取消"
+                                data-redirect="/Apply">
+                            取消申领
+                        </button>
                     }
 
                     <a href="@Url.Action("Index")" class="btn btn-outline-secondary">返回列表</a>
@@ -169,11 +177,12 @@
                                     <td>
                                         @if (item.AlarmState == AlarmStateEnum.Shortage && item.ApplyState == ApplyItemState.Applied)
                                         {
-                                            <form method="post" asp-action="MarkItemReplenished"
-                                                  asp-route-orderId="@Model.Id" asp-route-itemId="@item.Id" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-sm btn-outline-success">标记已补货</button>
-                                            </form>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-success js-mark-item-action"
+                                                    data-order-id="@Model.Id"
+                                                    data-item-id="@item.Id">
+                                                标记已补货
+                                            </button>
                                         }
                                     </td>
                                 </tr>
@@ -192,3 +201,103 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const alertBox = document.getElementById("applyActionAlert");
+
+            const showAlert = (message, type) => {
+                if (!alertBox) {
+                    return;
+                }
+
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+            };
+
+            const parseJsonSafe = async (response) => {
+                try {
+                    return await response.json();
+                } catch {
+                    return null;
+                }
+            };
+
+            const postJson = async (url, payload) => {
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: {
+                        Accept: "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    body: payload ? JSON.stringify(payload) : null
+                });
+
+                const data = await parseJsonSafe(response);
+                if (!response.ok || !data?.success) {
+                    const message = data?.message || `HTTP ${response.status}`;
+                    throw new Error(message);
+                }
+
+                return data;
+            };
+
+            document.querySelectorAll(".js-apply-order-action").forEach((button) => {
+                button.addEventListener("click", async () => {
+                    const confirmMessage = button.dataset.confirm;
+                    if (confirmMessage && !window.confirm(confirmMessage)) {
+                        return;
+                    }
+
+                    button.disabled = true;
+                    showAlert("正在处理，请稍候...", "info");
+
+                    try {
+                        const data = await postJson(button.dataset.url, null);
+                        showAlert(data.message || button.dataset.success || "操作成功", "success");
+
+                        const redirect = button.dataset.redirect;
+                        window.setTimeout(() => {
+                            if (redirect) {
+                                window.location.href = redirect;
+                            } else {
+                                window.location.reload();
+                            }
+                        }, 800);
+                    } catch (error) {
+                        const message = error instanceof Error ? error.message : "未知错误";
+                        showAlert(`操作失败：${message}`, "danger");
+                    } finally {
+                        button.disabled = false;
+                    }
+                });
+            });
+
+            document.querySelectorAll(".js-mark-item-action").forEach((button) => {
+                button.addEventListener("click", async () => {
+                    button.disabled = true;
+                    showAlert("正在更新补货状态，请稍候...", "info");
+
+                    try {
+                        const data = await postJson("/api/ApplyApi/mark-item-replenished", {
+                            orderId: button.dataset.orderId,
+                            itemId: button.dataset.itemId
+                        });
+
+                        showAlert(data.message || "已标记为已补货", "success");
+                        window.setTimeout(() => {
+                            window.location.reload();
+                        }, 800);
+                    } catch (error) {
+                        const message = error instanceof Error ? error.message : "未知错误";
+                        showAlert(`操作失败：${message}`, "danger");
+                    } finally {
+                        button.disabled = false;
+                    }
+                });
+            });
+        })();
+    </script>
+}
+

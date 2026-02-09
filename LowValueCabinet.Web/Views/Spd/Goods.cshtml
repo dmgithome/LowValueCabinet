@@ -7,18 +7,13 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4>商品列表</h4>
     <div>
-        <form asp-action="SyncGoodsIncremental" method="post" class="d-inline">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">增量同步</button>
-        </form>
-        <form asp-action="SyncAllGoods" method="post" class="d-inline" onsubmit="return confirm('全量同步可能需要较长时间，确定继续吗？');">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-outline-warning">全量同步</button>
-        </form>
+        <button id="syncGoodsIncrementalBtn" type="button" class="btn btn-primary">增量同步</button>
+        <button id="syncAllGoodsBtn" type="button" class="btn btn-outline-warning">全量同步</button>
         <a asp-action="Index" class="btn btn-outline-secondary">返回</a>
     </div>
 </div>
 
+<div id="goodsSyncResultAlert" class="alert d-none" role="alert"></div>
 
 <div class="card mb-3">
     <div class="card-body">
@@ -110,3 +105,83 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const incrementalButton = document.getElementById("syncGoodsIncrementalBtn");
+            const fullButton = document.getElementById("syncAllGoodsBtn");
+            const alertBox = document.getElementById("goodsSyncResultAlert");
+
+            if (!incrementalButton || !fullButton || !alertBox) {
+                return;
+            }
+
+            const showAlert = (message, type) => {
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+            };
+
+            const setBusy = (busy) => {
+                incrementalButton.disabled = busy;
+                fullButton.disabled = busy;
+            };
+
+            const runSync = async (url, pendingMessage, successPrefix) => {
+                setBusy(true);
+                showAlert(pendingMessage, "info");
+
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: {
+                            Accept: "application/json"
+                        }
+                    });
+
+                    let data = null;
+                    try {
+                        data = await response.json();
+                    } catch {
+                        // ignore JSON parse error and fallback to status text
+                    }
+
+                    if (!response.ok || !data?.success) {
+                        const message = data?.message || `HTTP ${response.status}`;
+                        throw new Error(message);
+                    }
+
+                    const message = data.message || "同步成功";
+                    showAlert(`${successPrefix}：${message}`, "success");
+
+                    window.setTimeout(() => {
+                        window.location.reload();
+                    }, 800);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : "未知错误";
+                    showAlert(`同步失败：${message}`, "danger");
+                } finally {
+                    setBusy(false);
+                }
+            };
+
+            incrementalButton.addEventListener("click", async () => {
+                await runSync(
+                    "/api/SpdApi/sync-goods-incremental",
+                    "正在执行商品增量同步，请稍候...",
+                    "商品增量同步成功");
+            });
+
+            fullButton.addEventListener("click", async () => {
+                if (!window.confirm("全量同步可能需要较长时间，确定继续吗？")) {
+                    return;
+                }
+
+                await runSync(
+                    "/api/SpdApi/sync-all-goods",
+                    "正在执行商品全量同步，请稍候...",
+                    "商品全量同步成功");
+            });
+        })();
+    </script>
+}

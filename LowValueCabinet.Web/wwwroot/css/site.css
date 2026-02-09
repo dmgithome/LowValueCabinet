@@ -583,7 +583,9 @@ a.stat-card {
 .table-responsive {
     border-radius: var(--radius-lg);
     border: 1px solid var(--border-subtle);
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
 }
 
 .table {

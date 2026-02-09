@@ -15,9 +15,10 @@ public interface IApplyService
 
     /// <summary>
     /// 自动申领缺货商品
-    /// 从监控池中筛选出需要申领的监控项，按货架组分组生成申领单并提交到 SPD
+    /// 根据触发模式从监控池中筛选候选项，按货架组分组生成申领单并提交到 SPD
     /// </summary>
-    Task<Result<AutoApplyResult>> AutoApplyForShortageAsync();
+    /// <param name="triggerMode">触发模式：0=预警线，1=时间，2=预警线+时间 AND</param>
+    Task<Result<AutoApplyResult>> AutoApplyForShortageAsync(int triggerMode = 0);
 
     // ========================================
     // 手动申领

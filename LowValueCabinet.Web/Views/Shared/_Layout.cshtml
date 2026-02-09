@@ -1,6 +1,15 @@
+@using LowValueCabinet.Web.Common
+@using Microsoft.EntityFrameworkCore
+@inject LowValueCabinet.Infrastructure.Data.AppDbContext DbContext
+
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var debugPanelEnabled = (await DbContext.SystemConfigs
+        .AsNoTracking()
+        .Where(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled)
+        .Select(c => c.BoolValue)
+        .FirstOrDefaultAsync()) ?? false;
 }
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -14,7 +23,7 @@
     <link rel="stylesheet" href="~/LowValueCabinet.Web.styles.css" asp-append-version="true" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
 </head>
-<body>
+<body data-debug-panel-enabled="@(debugPanelEnabled ? "true" : "false")">
     <!-- 侧边栏 -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">

@@ -113,19 +113,26 @@ public class BackLightCommand
     /// 消息类型
     /// </summary>
     [JsonPropertyName("msgType")]
-    public string MsgType { get; set; } = "setBackLight";
-
-    /// <summary>
-    /// 背光模式（true=开，false=关）
-    /// </summary>
-    [JsonPropertyName("backLightMode")]
-    public bool BackLightMode { get; set; }
+    public string MsgType { get; set; } = "setWeightInfo";
 
     /// <summary>
     /// 货柜 MAC 地址
     /// </summary>
     [JsonPropertyName("cabinetMac")]
     public string? CabinetMac { get; set; }
+
+    /// <summary>
+    /// 传感器 ID（背光控制固定使用 broadcast）
+    /// </summary>
+    [JsonPropertyName("sensorid")]
+    public string SensorId { get; set; } = "broadcast";
+
+    /// <summary>
+    /// 背光模式（true=开，false=关）
+    /// </summary>
+    [JsonPropertyName("backLightMode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public bool BackLightMode { get; set; }
 }
 
 /// <summary>

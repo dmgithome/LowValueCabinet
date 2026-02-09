@@ -175,7 +175,10 @@
         {
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                        <span class="badge bg-secondary" id="discoveredCountBadge">共 @discoveredWeights.Count 个</span>
+                    </div>
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
                             <i class="bi bi-search me-1"></i>扫描
@@ -294,6 +297,15 @@
                 });
         }
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function refreshWeightList() {
             if (!cabinetMac) return;
 
@@ -301,6 +313,11 @@
                 .then(response => response.json())
                 .then(weights => {
                     var container = document.getElementById('weightListContainer');
+                    var countBadge = document.getElementById('discoveredCountBadge');
+                    if (countBadge) {
+                        countBadge.textContent = `共 ${weights.length} 个`;
+                    }
+
                     if (weights.length === 0) {
                         container.innerHTML = `
                             <div class="empty-state py-4">
@@ -313,7 +330,11 @@
 
                     var html = '<div class="list-group list-group-flush" id="weightList">';
                     weights.forEach(function(weight) {
-                        var isCurrentWeight = weight.sensorId === currentSensorId;
+                        var sensorIdRaw = weight.sensorId ?? '';
+                        var sensorIdText = escapeHtml(sensorIdRaw);
+                        var sensorIdAttr = escapeHtml(sensorIdRaw);
+
+                        var isCurrentWeight = sensorIdRaw === currentSensorId;
                         var disabled = weight.isUsed && !isCurrentWeight ? 'disabled' : '';
                         var active = isCurrentWeight ? 'active' : '';
                         var badge = isCurrentWeight ? '<span class="badge bg-success ms-2">当前绑定</span>' :
@@ -321,19 +342,18 @@
                         var chevron = (!weight.isUsed || isCurrentWeight) ?
                             `<i class="bi bi-chevron-right ${isCurrentWeight ? 'text-white-50' : 'text-muted'}"></i>` : '';
                         var textClass = isCurrentWeight ? 'text-white-50' : 'text-muted';
-                        var subCodeInfo = weight.subCode ? ` | 编码: ${weight.subCode}` : '';
+                        var subCodeInfo = weight.subCode ? ` | 编码: ${escapeHtml(weight.subCode)}` : '';
 
                         html += `
-                            <a href="#" class="list-group-item list-group-item-action ${disabled} ${active}"
-                               onclick="selectWeight('${weight.sensorId}'); return false;">
+                            <a href="#" class="list-group-item list-group-item-action ${disabled} ${active}" data-sensor-id="${sensorIdAttr}">
                                 <div class="d-flex w-100 justify-content-between align-items-center">
                                     <div>
                                         <h6 class="mb-1">
-                                            <code>${weight.sensorId}</code>
+                                            <code>${sensorIdText}</code>
                                             ${badge}
                                         </h6>
                                         <small class="${textClass}">
-                                            ${weight.name || '未命名'}${subCodeInfo}
+                                            ${escapeHtml(weight.name || '未命名')}${subCodeInfo}
                                         </small>
                                     </div>
                                     ${chevron}
@@ -342,6 +362,14 @@
                     });
                     html += '</div>';
                     container.innerHTML = html;
+
+                    container.querySelectorAll('[data-sensor-id]').forEach(function(item) {
+                        item.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            if (item.classList.contains('disabled')) return;
+                            selectWeight(item.dataset.sensorId);
+                        });
+                    });
                 });
         }
 

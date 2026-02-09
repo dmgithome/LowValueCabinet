@@ -11,6 +11,7 @@
     <a asp-action="Index" class="btn btn-outline-secondary">返回列表</a>
 </div>
 
+<div id="monitoringDetailActionAlert" class="alert d-none" role="alert"></div>
 
 <div class="row">
     <div class="col-md-6">
@@ -98,7 +99,7 @@
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <strong>监控策略</strong>
-                <a asp-action="EditStrategy" asp-route-cabinetGroupId="@Model.CabinetGroupId" asp-route-subCode="@Model.SubCode" class="btn btn-sm btn-outline-primary">编辑</a>
+                <a asp-action="Index" asp-route-activeTab="strategy" asp-route-strategyCabinetGroupId="@Model.CabinetGroupId" class="btn btn-sm btn-outline-primary">返回策略配置</a>
             </div>
             <div class="card-body">
                 @if (strategy != null)
@@ -131,12 +132,12 @@
                 <div class="d-flex gap-2">
                     @if (Model.LifecycleState == LifecycleState.ApplyFailed)
                     {
-                        <form asp-action="RetryApply" method="post" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="cabinetGroupId" value="@Model.CabinetGroupId" />
-                            <input type="hidden" name="subCode" value="@Model.SubCode" />
-                            <button type="submit" class="btn btn-warning">重试申领</button>
-                        </form>
+                        <button type="button"
+                                class="btn btn-warning js-retry-apply-action"
+                                data-cabinet-group-id="@Model.CabinetGroupId"
+                                data-sub-code="@Model.SubCode">
+                            重试申领
+                        </button>
                     }
 
                     @if (Model.LifecycleState == LifecycleState.Replenished)
@@ -194,3 +195,65 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const alertBox = document.getElementById('monitoringDetailActionAlert');
+            const retryButton = document.querySelector('.js-retry-apply-action');
+
+            if (!retryButton || !alertBox) {
+                return;
+            }
+
+            const showAlert = (message, type) => {
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+            };
+
+            const parseJsonSafe = async (response) => {
+                try {
+                    return await response.json();
+                } catch {
+                    return null;
+                }
+            };
+
+            retryButton.addEventListener('click', async () => {
+                retryButton.disabled = true;
+                showAlert('正在重试申领，请稍候...', 'info');
+
+                try {
+                    const response = await fetch('/api/ApplyApi/retry-apply', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            cabinetGroupId: Number(retryButton.dataset.cabinetGroupId),
+                            subCode: retryButton.dataset.subCode
+                        })
+                    });
+
+                    const data = await parseJsonSafe(response);
+                    if (!response.ok || !data?.success) {
+                        const message = data?.message || `HTTP ${response.status}`;
+                        throw new Error(message);
+                    }
+
+                    showAlert(data.message || '已重置为待申领状态', 'success');
+                    window.setTimeout(() => {
+                        window.location.reload();
+                    }, 800);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : '未知错误';
+                    showAlert(`重试申领失败：${message}`, 'danger');
+                } finally {
+                    retryButton.disabled = false;
+                }
+            });
+        })();
+    </script>
+}
+

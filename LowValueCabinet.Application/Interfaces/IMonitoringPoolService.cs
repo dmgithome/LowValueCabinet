@@ -48,5 +48,19 @@ public interface IMonitoringPoolService
     /// <summary>
     /// 更新监控策略
     /// </summary>
-    Task<Result> UpdateStrategyAsync(int cabinetGroupId, string subCode, int warningLine, int severeShortageLine);
+    Task<Result> UpdateStrategyAsync(int cabinetGroupId, string subCode, UpdateMonitoringStrategyRequest request);
+}
+
+/// <summary>
+/// 监控策略更新请求
+/// </summary>
+public sealed class UpdateMonitoringStrategyRequest
+{
+    public bool IsWarningEnabled { get; set; }
+    public bool IsAutoApplyEnabled { get; set; }
+    public int WarningLine { get; set; }
+    public int SevereShortageLine { get; set; }
+    public int AutoApplyCooldownMinutes { get; set; }
+    public int DefaultNeedNumber { get; set; }
+    public int QuantityMode { get; set; }
 }

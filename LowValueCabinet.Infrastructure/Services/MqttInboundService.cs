@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LowValueCabinet.Application.Common;
 using LowValueCabinet.Application.Interfaces;
 using LowValueCabinet.Domain.Entities.Device;
 using LowValueCabinet.Infrastructure.Data;
@@ -181,18 +182,25 @@ public class MqttInboundService : IMqttInboundService
     {
         // 旧项目协议：meshMsg/from/{cabinetMac} 上行 returnWeightMac
         // 典型字段：weightMac、weightName（可选 subCode、oldOTAVersion 等）
-        var sensorId = GetString(root, "weightMac") ?? GetString(root, "sensorid");
-        if (string.IsNullOrWhiteSpace(sensorId))
+        var sensorIdRaw = GetString(root, "weightMac") ?? GetString(root, "sensorid");
+        if (string.IsNullOrWhiteSpace(sensorIdRaw))
         {
             return;
         }
 
+        if (!TextRules.TryNormalizeMac(sensorIdRaw, out var sensorId))
+        {
+            _logger.LogWarning("发现货位上报的 sensorId 非法，已忽略: {SensorId}", sensorIdRaw);
+            return;
+        }
+
         var cabinetMac = GetString(root, "cabinetMac") ?? cabinetMacFromTopic;
-        var weightName = GetString(root, "weightName") ?? GetString(root, "name");
+        var weightNameRaw = GetString(root, "weightName") ?? GetString(root, "name");
+        var weightName = TextRules.NormalizeOptionalName(weightNameRaw);
         var subCode = GetString(root, "subCode");
         var firmwareVersion = GetString(root, "oldOTAVersion") ?? GetString(root, "firmwareVersion");
 
-        _activityTracker.MarkSensorSeen(sensorId);
+        _activityTracker.MarkSensorSeen(sensorId!);
         if (!string.IsNullOrWhiteSpace(cabinetMac))
         {
             _activityTracker.MarkCabinetSeen(cabinetMac);
@@ -228,7 +236,7 @@ public class MqttInboundService : IMqttInboundService
         await context.SaveChangesAsync();
 
         // 连接状态：能标正常就标（如果 Weight 尚未建档，这里会返回失败但不影响发现落库）
-        await MarkWeightOnlineAsync(sensorId);
+        await MarkWeightOnlineAsync(sensorId!);
 
         if (!string.IsNullOrWhiteSpace(cabinetMac))
         {

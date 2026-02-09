@@ -1,3 +1,4 @@
+using LowValueCabinet.Application.Interfaces;
 using LowValueCabinet.Domain.Entities.Apply;
 using LowValueCabinet.Domain.Entities.Monitoring;
 using LowValueCabinet.Domain.Enums;
@@ -30,9 +31,19 @@ public class MonitoringViewModel
     public IEnumerable<MonitoringItem> ReplenishItems { get; set; } = new List<MonitoringItem>();
 
     /// <summary>
-    /// 监控策略列表
+    /// 监控策略列表（行内编辑）
     /// </summary>
-    public IEnumerable<MonitoringStrategy> Strategies { get; set; } = new List<MonitoringStrategy>();
+    public IEnumerable<MonitoringStrategyRowViewModel> StrategyItems { get; set; } = new List<MonitoringStrategyRowViewModel>();
+
+    /// <summary>
+    /// 策略页货架组筛选
+    /// </summary>
+    public int? StrategyCabinetGroupId { get; set; }
+
+    /// <summary>
+    /// 默认激活 Tab
+    /// </summary>
+    public string ActiveTab { get; set; } = "overview";
 
     /// <summary>
     /// 正常数量
@@ -62,4 +73,20 @@ public class CabinetGroupOption
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// 策略行视图模型
+/// </summary>
+public class MonitoringStrategyRowViewModel
+{
+    public int CabinetGroupId { get; set; }
+    public string CabinetGroupName { get; set; } = string.Empty;
+    public string SubCode { get; set; } = string.Empty;
+    public string GoodsName { get; set; } = string.Empty;
+    public DateTime UpdatedAt { get; set; }
+
+    public UpdateMonitoringStrategyRequest Request { get; set; } = new();
+
+    public bool IsApplyQuantityConfigured => Request.DefaultNeedNumber > 0;
 }

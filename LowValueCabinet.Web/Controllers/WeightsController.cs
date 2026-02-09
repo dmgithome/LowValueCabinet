@@ -294,8 +294,9 @@ public class WeightsController : Controller
     }
 
     /// <summary>
-    /// [测试用] 添加模拟发现的货位
+    /// [测试用] 添加模拟发现的货位（仅 DEBUG 可用）
     /// </summary>
+#if DEBUG
     [HttpPost]
     public async Task<IActionResult> AddMockWeight(string cabinetMac, string? sensorId, string? name)
     {
@@ -327,4 +328,11 @@ public class WeightsController : Controller
 
         return Json(new { success = true, message = $"已添加模拟货位: {sensorId}", sensor });
     }
+#else
+    [HttpPost]
+    public IActionResult AddMockWeight(string cabinetMac, string? sensorId, string? name)
+    {
+        return NotFound();
+    }
+#endif
 }
