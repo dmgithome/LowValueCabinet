@@ -38,6 +38,11 @@ public class MonitoringStateMachineService : IMonitoringStateMachineService
         if (strategy == null)
             return Result.Failure("监控策略不存在");
 
+        var autoApplySetting = await _context.SetAutoApplications
+            .AsNoTracking()
+            .FirstOrDefaultAsync();
+        var globalWarningEnabled = autoApplySetting?.GlobalWarningEnabled ?? true;
+
         // 计算新的严重程度
         var newSeverity = CalculateSeverity(currentTotal, strategy.WarningLine, strategy.SevereShortageLine);
         var oldState = item.LifecycleState;
@@ -56,7 +61,7 @@ public class MonitoringStateMachineService : IMonitoringStateMachineService
         {
             case LifecycleState.Normal:
                 // Normal → WarningPendingApply（首次跌破预警线）
-                if (newSeverity >= Severity.Warning && strategy.IsWarningEnabled)
+                if (newSeverity >= Severity.Warning && strategy.IsWarningEnabled && globalWarningEnabled)
                 {
                     newState = LifecycleState.WarningPendingApply;
                     reason = $"库存 {currentTotal} 低于预警线 {strategy.WarningLine}";
@@ -65,7 +70,7 @@ public class MonitoringStateMachineService : IMonitoringStateMachineService
 
             case LifecycleState.Replenished:
                 // Replenished 状态下，如果库存再次跌破预警线，重新进入 WarningPendingApply
-                if (newSeverity >= Severity.Warning && strategy.IsWarningEnabled)
+                if (newSeverity >= Severity.Warning && strategy.IsWarningEnabled && globalWarningEnabled)
                 {
                     newState = LifecycleState.WarningPendingApply;
                     reason = $"补货后库存 {currentTotal} 再次低于预警线 {strategy.WarningLine}";
@@ -127,9 +132,17 @@ public class MonitoringStateMachineService : IMonitoringStateMachineService
         if (item == null)
             return Result.Failure("监控项不存在");
 
-        // 只有在 WarningPendingApply 或 ApplyFailed 状态下才能申领
-        if (item.LifecycleState != LifecycleState.WarningPendingApply &&
-            item.LifecycleState != LifecycleState.ApplyFailed)
+        var autoApplySetting = await _context.SetAutoApplications
+            .AsNoTracking()
+            .FirstOrDefaultAsync();
+        var blockRetriggerUntilReplenished = autoApplySetting?.BlockRetriggerUntilReplenished ?? true;
+        var allowWaitingReplenishRetrigger = !blockRetriggerUntilReplenished;
+
+        var isAllowedState = item.LifecycleState == LifecycleState.WarningPendingApply
+            || item.LifecycleState == LifecycleState.ApplyFailed
+            || (allowWaitingReplenishRetrigger && item.LifecycleState == LifecycleState.WaitingReplenish);
+
+        if (!isAllowedState)
         {
             return Result.Failure($"当前状态 {item.LifecycleState} 不允许申领操作");
         }
@@ -142,7 +155,11 @@ public class MonitoringStateMachineService : IMonitoringStateMachineService
         {
             // 成功：→ WaitingReplenish
             newState = LifecycleState.WaitingReplenish;
-            reason = isAuto ? $"自动申领成功，SPD单号: {spdOrderNo}" : $"手动申领成功，SPD单号: {spdOrderNo}";
+            reason = allowWaitingReplenishRetrigger && oldState == LifecycleState.WaitingReplenish
+                ? (isAuto
+                    ? $"自动申领成功（补货前允许重触发），SPD单号: {spdOrderNo}"
+                    : $"手动申领成功（补货前允许重触发），SPD单号: {spdOrderNo}")
+                : (isAuto ? $"自动申领成功，SPD单号: {spdOrderNo}" : $"手动申领成功，SPD单号: {spdOrderNo}");
         }
         else
         {

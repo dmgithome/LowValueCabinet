@@ -94,8 +94,11 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-broadcast me-2"></i>设备发现</span>
                 <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-primary" onclick="discoverDevices()" id="discoverBtn">
-                        <i class="bi bi-search me-1"></i>扫描
+                    <button type="button" class="btn btn-primary" onclick="discoverDevices('mesh')" id="discoverMeshBtn">
+                        <i class="bi bi-wifi me-1"></i>Mesh发现
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" onclick="discoverDevices('compat')" id="discoverCompatBtn" title="同时发送 TopCommand + Mesh">
+                        <i class="bi bi-shield-check me-1"></i>兼容发现
                     </button>
                     <button type="button" class="btn btn-outline-secondary" onclick="refreshDeviceList()">
                         <i class="bi bi-arrow-clockwise"></i>
@@ -148,7 +151,7 @@
                         <div class="empty-state py-4">
                             <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
                             <h6 class="mt-2">暂无发现的设备</h6>
-                            <p class="text-muted small">点击"扫描"按钮发现在线设备</p>
+                            <p class="text-muted small">点击上方发现按钮获取在线设备</p>
                         </div>
                     }
                 </div>
@@ -157,7 +160,7 @@
 
         <div class="alert alert-info mt-3">
             <i class="bi bi-info-circle me-2"></i>
-            <strong>提示：</strong>点击"扫描"按钮后，系统会通过 MQTT 广播发现在线设备。设备响应后会显示在列表中，点击即可填充到表单。
+            <strong>提示：</strong>Mesh发现只发送 Mesh 广播命令；兼容发现会同时发送 TopCommand + Mesh，老设备更容易返回 IP。
         </div>
     </div>
 </div>
@@ -166,31 +169,58 @@
     <script>
         var currentMac = '@Model.SdCode';
 
-        function discoverDevices() {
-            var btn = document.getElementById('discoverBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>扫描中...';
+        function getDiscoverButtonLabel(mode) {
+            return mode === 'compat'
+                ? '<i class="bi bi-shield-check me-1"></i>兼容发现'
+                : '<i class="bi bi-wifi me-1"></i>Mesh发现';
+        }
 
-            fetch('/Cabinets/DiscoverDevices', { method: 'POST' })
+        function resetDiscoverButtons() {
+            var meshBtn = document.getElementById('discoverMeshBtn');
+            var compatBtn = document.getElementById('discoverCompatBtn');
+            meshBtn.disabled = false;
+            compatBtn.disabled = false;
+            meshBtn.innerHTML = getDiscoverButtonLabel('mesh');
+            compatBtn.innerHTML = getDiscoverButtonLabel('compat');
+        }
+
+        function setDiscoverButtonsLoading(mode) {
+            var meshBtn = document.getElementById('discoverMeshBtn');
+            var compatBtn = document.getElementById('discoverCompatBtn');
+            meshBtn.disabled = true;
+            compatBtn.disabled = true;
+
+            if (mode === 'compat') {
+                compatBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>发现中...';
+            } else {
+                meshBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>发现中...';
+            }
+        }
+
+        function discoverDevices(mode) {
+            var endpoint = mode === 'compat'
+                ? '/Cabinets/DiscoverDevicesCompat'
+                : '/Cabinets/DiscoverDevices';
+
+            setDiscoverButtonsLoading(mode);
+
+            fetch(endpoint, { method: 'POST' })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
                         // 等待设备响应
                         setTimeout(function() {
                             refreshDeviceList();
-                            btn.disabled = false;
-                            btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                            resetDiscoverButtons();
                         }, 3000);
                     } else {
                         alert('发现失败: ' + data.message);
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                        resetDiscoverButtons();
                     }
                 })
                 .catch(err => {
                     alert('请求失败: ' + err);
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                    resetDiscoverButtons();
                 });
         }
 
@@ -204,7 +234,7 @@
                             <div class="empty-state py-4">
                                 <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
                                 <h6 class="mt-2">暂无发现的设备</h6>
-                                <p class="text-muted small">点击"扫描"按钮发现在线设备</p>
+                                <p class="text-muted small">点击上方发现按钮获取在线设备</p>
                             </div>`;
                         return;
                     }

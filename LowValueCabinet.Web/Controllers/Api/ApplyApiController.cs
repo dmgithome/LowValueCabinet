@@ -1,5 +1,8 @@
 using LowValueCabinet.Application.Interfaces;
+using LowValueCabinet.Infrastructure.Data;
+using LowValueCabinet.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LowValueCabinet.Web.Controllers.Api;
 
@@ -13,17 +16,20 @@ public class ApplyApiController : ControllerBase
     private readonly IApplyService _applyService;
     private readonly IMonitoringPoolService _monitoringPoolService;
     private readonly IMonitoringStateMachineService _stateMachineService;
+    private readonly AppDbContext _context;
     private readonly ILogger<ApplyApiController> _logger;
 
     public ApplyApiController(
         IApplyService applyService,
         IMonitoringPoolService monitoringPoolService,
         IMonitoringStateMachineService stateMachineService,
+        AppDbContext context,
         ILogger<ApplyApiController> logger)
     {
         _applyService = applyService;
         _monitoringPoolService = monitoringPoolService;
         _stateMachineService = stateMachineService;
+        _context = context;
         _logger = logger;
     }
 
@@ -94,12 +100,24 @@ public class ApplyApiController : ControllerBase
             return BadRequest(new { success = false, message = "监控策略不存在" });
         }
 
-        if (strategy.DefaultNeedNumber <= 0)
+        var monitoringItem = await _monitoringPoolService.GetMonitoringItemAsync(request.CabinetGroupId, request.SubCode);
+        var currentTotal = monitoringItem?.CurrentTotal ?? 0;
+        var goods = await _context.Goods
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.SubCode == request.SubCode);
+        var calculation = ApplyQuantityCalculator.Calculate(strategy, currentTotal, goods?.SellPkgUnitNum);
+
+        if (!calculation.IsConfigured)
         {
             return BadRequest(new { success = false, message = BuildApplyQuantityNotConfiguredMessage(request.SubCode) });
         }
 
-        var quantity = strategy.DefaultNeedNumber;
+        if (calculation.RoundedQuantity <= 0)
+        {
+            return BadRequest(new { success = false, message = $"商品 {request.SubCode} 当前库存已满足目标，当前无需申领。" });
+        }
+
+        var quantity = calculation.RoundedQuantity;
 
         _logger.LogInformation(
             "API: 手动申领 CabinetGroupId={CabinetGroupId}, SubCode={SubCode}, Quantity={Quantity}",

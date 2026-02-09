@@ -117,8 +117,14 @@
                         <dt class="col-sm-5">启用自动申领</dt>
                         <dd class="col-sm-7">@(strategy.IsAutoApplyEnabled ? "是" : "否")</dd>
 
-                        <dt class="col-sm-5">自动申领冷却</dt>
-                        <dd class="col-sm-7">@strategy.AutoApplyCooldownMinutes 分钟</dd>
+                        <dt class="col-sm-5">数量模式</dt>
+                        <dd class="col-sm-7">@(strategy.QuantityMode == 0 ? "固定数量" : "目标库存-当前库存")</dd>
+
+                        <dt class="col-sm-5">固定申领数量</dt>
+                        <dd class="col-sm-7">@strategy.FixedApplyQuantity</dd>
+
+                        <dt class="col-sm-5">目标库存</dt>
+                        <dd class="col-sm-7">@strategy.TargetStockQuantity</dd>
                     </dl>
                 }
             </div>
@@ -256,4 +262,3 @@
         })();
     </script>
 }
-

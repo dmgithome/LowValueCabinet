@@ -110,11 +110,12 @@ builder.Services.Configure<ConnectionStringsOptions>(
     {
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await dbContext.Database.MigrateAsync();
+        var dbInitializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+        await dbInitializer.EnsureStrategyConfigColumnsAsync();
 
         var initDefaultEndpoints = builder.Configuration.GetValue<bool>("Startup:InitializeDefaultSpdEndpoints");
         if (initDefaultEndpoints)
         {
-            var dbInitializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
             await dbInitializer.InitializeDefaultEndpointsAsync();
         }
         else

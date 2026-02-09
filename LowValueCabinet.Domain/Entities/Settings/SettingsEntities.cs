@@ -122,6 +122,11 @@ public class SetAutoApplication
     public int Id { get; set; }
 
     /// <summary>
+    /// 是否启用全局预警
+    /// </summary>
+    public bool GlobalWarningEnabled { get; set; } = true;
+
+    /// <summary>
     /// 是否启用自动申领
     /// </summary>
     public bool Enabled { get; set; }
@@ -132,12 +137,12 @@ public class SetAutoApplication
     public int TriggerMode { get; set; }
 
     /// <summary>
-    /// 时间模式（0=按间隔，1=按时间点，2=按周）
+    /// 时间模式（已废弃：兼容历史字段）
     /// </summary>
     public int TimeMode { get; set; }
 
     /// <summary>
-    /// 间隔分钟数（TimeMode=0 时使用）
+    /// 间隔分钟数（已废弃：兼容历史字段）
     /// </summary>
     public int IntervalMinutes { get; set; } = 30;
 
@@ -150,6 +155,11 @@ public class SetAutoApplication
     /// 执行星期（TimeMode=2 时使用，如 "1,3,5" 表示周一三五）
     /// </summary>
     public string? ExecuteWeekDays { get; set; }
+
+    /// <summary>
+    /// 未补货前是否阻止重复触发（默认开启）
+    /// </summary>
+    public bool BlockRetriggerUntilReplenished { get; set; } = true;
 
     /// <summary>
     /// 最后执行时间

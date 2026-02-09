@@ -38,12 +38,12 @@ public class MonitoringStrategy
     public int SevereShortageLine { get; set; }
 
     /// <summary>
-    /// 自动申领冷却时间（分钟）
+    /// 自动申领冷却时间（分钟，已废弃：兼容历史字段）
     /// </summary>
     public int AutoApplyCooldownMinutes { get; set; } = 30;
 
     /// <summary>
-    /// 默认补货数量
+    /// 默认补货数量（已废弃：兼容历史字段）
     /// </summary>
     public int DefaultNeedNumber { get; set; }
 
@@ -51,6 +51,16 @@ public class MonitoringStrategy
     /// 补货数量模式（0=固定数量，1=目标库存-当前库存）
     /// </summary>
     public int QuantityMode { get; set; }
+
+    /// <summary>
+    /// 固定申领数量（QuantityMode=0 时生效）
+    /// </summary>
+    public int FixedApplyQuantity { get; set; }
+
+    /// <summary>
+    /// 目标库存数量（QuantityMode=1 时生效）
+    /// </summary>
+    public int TargetStockQuantity { get; set; }
 
     /// <summary>
     /// 优先级（1=高，2=中，3=低）

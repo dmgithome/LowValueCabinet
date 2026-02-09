@@ -22,6 +22,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LowValueCabinet.Infrastructure\LowValueCabinet.Infrastructure.csproj" />
+    <ProjectReference Include="..\LowValueCabinet.Web\LowValueCabinet.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

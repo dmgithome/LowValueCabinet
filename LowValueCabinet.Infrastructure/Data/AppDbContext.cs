@@ -178,6 +178,8 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.CabinetGroupId, e.SubCode }).IsUnique();
             entity.Property(e => e.SubCode).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.FixedApplyQuantity).HasDefaultValue(0);
+            entity.Property(e => e.TargetStockQuantity).HasDefaultValue(0);
         });
 
         // MonitoringStateLog
@@ -332,8 +334,8 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.ExecuteTimePoints).HasMaxLength(200);
             entity.Property(e => e.ExecuteWeekDays).HasMaxLength(50);
-            // 兼容历史库：部分现场库未完成 TriggerMode 列升级，先不参与 EF 映射。
-            entity.Ignore(e => e.TriggerMode);
+            entity.Property(e => e.GlobalWarningEnabled).HasDefaultValue(true);
+            entity.Property(e => e.BlockRetriggerUntilReplenished).HasDefaultValue(true);
         });
 
         modelBuilder.Entity<MqttSettings>(entity =>

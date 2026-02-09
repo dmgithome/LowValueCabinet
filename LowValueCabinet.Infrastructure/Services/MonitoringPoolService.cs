@@ -83,7 +83,9 @@ public class MonitoringPoolService : IMonitoringPoolService
             IsAutoApplyEnabled = true,
             WarningLine = warningLine,
             SevereShortageLine = severeShortageLine,
-            DefaultNeedNumber = 0,
+            QuantityMode = 0,
+            FixedApplyQuantity = 0,
+            TargetStockQuantity = 0,
             CreatedAt = DateTime.Now,
             UpdatedAt = DateTime.Now
         };
@@ -185,37 +187,41 @@ public class MonitoringPoolService : IMonitoringPoolService
         if (request.SevereShortageLine > request.WarningLine)
             return Result.Failure("严重缺货线不能大于预警线");
 
-        if (request.AutoApplyCooldownMinutes < 0)
-            return Result.Failure("自动申领冷却时间不能小于 0");
-
-        if (request.DefaultNeedNumber < 0)
-            return Result.Failure("申领数量不能小于 0");
-
         if (request.QuantityMode != 0 && request.QuantityMode != 1)
             return Result.Failure("补货模式无效");
+
+        if (request.FixedApplyQuantity < 0)
+            return Result.Failure("固定申领数量不能小于 0");
+
+        if (request.TargetStockQuantity < 0)
+            return Result.Failure("目标库存不能小于 0");
 
         strategy.IsWarningEnabled = request.IsWarningEnabled;
         strategy.IsAutoApplyEnabled = request.IsAutoApplyEnabled;
         strategy.WarningLine = request.WarningLine;
         strategy.SevereShortageLine = request.SevereShortageLine;
-        strategy.AutoApplyCooldownMinutes = request.AutoApplyCooldownMinutes;
-        strategy.DefaultNeedNumber = request.DefaultNeedNumber;
         strategy.QuantityMode = request.QuantityMode;
+        strategy.FixedApplyQuantity = request.FixedApplyQuantity;
+        strategy.TargetStockQuantity = request.TargetStockQuantity;
+        // 历史字段兼容：保持旧数据可读
+        strategy.DefaultNeedNumber = request.QuantityMode == 0
+            ? request.FixedApplyQuantity
+            : request.TargetStockQuantity;
         strategy.UpdatedAt = DateTime.Now;
 
         await _context.SaveChangesAsync();
 
         _logger.LogInformation(
-            "更新监控策略: CabinetGroupId={CabinetGroupId}, SubCode={SubCode}, IsWarningEnabled={IsWarningEnabled}, IsAutoApplyEnabled={IsAutoApplyEnabled}, WarningLine={WarningLine}, SevereShortageLine={SevereShortageLine}, AutoApplyCooldownMinutes={AutoApplyCooldownMinutes}, DefaultNeedNumber={DefaultNeedNumber}, QuantityMode={QuantityMode}",
+            "更新监控策略: CabinetGroupId={CabinetGroupId}, SubCode={SubCode}, IsWarningEnabled={IsWarningEnabled}, IsAutoApplyEnabled={IsAutoApplyEnabled}, WarningLine={WarningLine}, SevereShortageLine={SevereShortageLine}, QuantityMode={QuantityMode}, FixedApplyQuantity={FixedApplyQuantity}, TargetStockQuantity={TargetStockQuantity}",
             cabinetGroupId,
             subCode,
             request.IsWarningEnabled,
             request.IsAutoApplyEnabled,
             request.WarningLine,
             request.SevereShortageLine,
-            request.AutoApplyCooldownMinutes,
-            request.DefaultNeedNumber,
-            request.QuantityMode);
+            request.QuantityMode,
+            request.FixedApplyQuantity,
+            request.TargetStockQuantity);
 
         return Result.Success();
     }

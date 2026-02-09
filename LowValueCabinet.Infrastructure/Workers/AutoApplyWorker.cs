@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Globalization;
 
 namespace LowValueCabinet.Infrastructure.Workers;
 
@@ -66,7 +67,7 @@ public class AutoApplyWorker : BackgroundService
 
         // 获取自动申领设置
         var settings = await context.SetAutoApplications.FirstOrDefaultAsync(stoppingToken);
-        if (settings == null || !settings.Enabled)
+        if (settings == null || !settings.Enabled || !settings.GlobalWarningEnabled)
         {
             return;
         }
@@ -108,101 +109,87 @@ public class AutoApplyWorker : BackgroundService
     {
         var now = DateTime.Now;
 
-        switch (settings.TimeMode)
+        if (!TryParseWeekDays(settings.ExecuteWeekDays, out var weekDays))
         {
-            case 0: // 按间隔
-                return ShouldExecuteByInterval(settings, now);
-
-            case 1: // 按时间点
-                return ShouldExecuteByTimePoints(settings, now);
-
-            case 2: // 按周
-                return ShouldExecuteByWeekDays(settings, now);
-
-            default:
-                return false;
+            return false;
         }
-    }
 
-    /// <summary>
-    /// 按间隔判断是否执行
-    /// </summary>
-    private bool ShouldExecuteByInterval(SetAutoApplication settings, DateTime now)
-    {
-        if (settings.IntervalMinutes <= 0)
-            return false;
-
-        if (!settings.LastExecuteTime.HasValue)
-            return true;
-
-        var nextExecuteTime = settings.LastExecuteTime.Value.AddMinutes(settings.IntervalMinutes);
-        return now >= nextExecuteTime;
-    }
-
-    /// <summary>
-    /// 按时间点判断是否执行
-    /// </summary>
-    private bool ShouldExecuteByTimePoints(SetAutoApplication settings, DateTime now)
-    {
-        if (string.IsNullOrEmpty(settings.ExecuteTimePoints))
-            return false;
-
-        var timePoints = settings.ExecuteTimePoints.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        var currentTime = now.ToString("HH:mm");
-
-        foreach (var timePoint in timePoints)
+        if (!TryParseTimePoints(settings.ExecuteTimePoints, out var timePoints))
         {
-            var trimmedTime = timePoint.Trim();
-            if (trimmedTime == currentTime)
+            return false;
+        }
+
+        var currentDayOfWeek = (int)now.DayOfWeek;
+        if (currentDayOfWeek == 0)
+        {
+            currentDayOfWeek = 7;
+        }
+
+        if (!weekDays.Contains(currentDayOfWeek))
+        {
+            return false;
+        }
+
+        var currentTime = now.ToString("HH:mm");
+        if (!timePoints.Contains(currentTime, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        // 防止同一天同一时刻重复执行
+        if (settings.LastExecuteTime.HasValue
+            && settings.LastExecuteTime.Value.Date == now.Date
+            && settings.LastExecuteTime.Value.ToString("HH:mm") == currentTime)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryParseWeekDays(string? rawValue, out HashSet<int> weekDays)
+    {
+        weekDays = new HashSet<int>();
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return false;
+        }
+
+        foreach (var segment in rawValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(segment, out var day) || day < 1 || day > 7)
             {
-                // 检查今天是否已经在这个时间点执行过
-                if (settings.LastExecuteTime.HasValue)
-                {
-                    var lastDate = settings.LastExecuteTime.Value.Date;
-                    var lastTime = settings.LastExecuteTime.Value.ToString("HH:mm");
-                    if (lastDate == now.Date && lastTime == trimmedTime)
-                    {
-                        return false; // 今天这个时间点已经执行过
-                    }
-                }
-                return true;
+                return false;
+            }
+
+            weekDays.Add(day);
+        }
+
+        return weekDays.Count > 0;
+    }
+
+    private static bool TryParseTimePoints(string? rawValue, out List<string> timePoints)
+    {
+        timePoints = new List<string>();
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return false;
+        }
+
+        foreach (var segment in rawValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!TimeSpan.TryParseExact(segment, @"hh\:mm", CultureInfo.InvariantCulture, out var time))
+            {
+                return false;
+            }
+
+            var value = time.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+            if (!timePoints.Contains(value, StringComparer.Ordinal))
+            {
+                timePoints.Add(value);
             }
         }
 
-        return false;
-    }
-
-    /// <summary>
-    /// 按周判断是否执行
-    /// </summary>
-    private bool ShouldExecuteByWeekDays(SetAutoApplication settings, DateTime now)
-    {
-        if (string.IsNullOrEmpty(settings.ExecuteWeekDays))
-            return false;
-
-        // 获取当前是周几（1=周一，7=周日）
-        var currentDayOfWeek = (int)now.DayOfWeek;
-        if (currentDayOfWeek == 0) currentDayOfWeek = 7; // 周日转为 7
-
-        var weekDays = settings.ExecuteWeekDays.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        var isValidDay = weekDays.Any(d => int.TryParse(d.Trim(), out var day) && day == currentDayOfWeek);
-
-        if (!isValidDay)
-            return false;
-
-        // 检查今天是否已经执行过
-        if (settings.LastExecuteTime.HasValue && settings.LastExecuteTime.Value.Date == now.Date)
-        {
-            return false;
-        }
-
-        // 如果配置了时间点，则按时间点执行
-        if (!string.IsNullOrEmpty(settings.ExecuteTimePoints))
-        {
-            return ShouldExecuteByTimePoints(settings, now);
-        }
-
-        // 否则在当天第一次检查时执行
-        return true;
+        return timePoints.Count > 0;
     }
 }

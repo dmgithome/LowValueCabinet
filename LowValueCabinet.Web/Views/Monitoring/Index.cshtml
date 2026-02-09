@@ -89,6 +89,7 @@
 
                 alertBox.className = `alert alert-${type}`;
                 alertBox.textContent = message;
+                alertBox.classList.remove('d-none');
             };
 
             const parseJsonSafe = async (response) => {
@@ -97,6 +98,23 @@
                 } catch {
                     return null;
                 }
+            };
+
+            const formatDateTime = (value) => {
+                if (!value) {
+                    return '';
+                }
+
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) {
+                    return value;
+                }
+
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                const hour = String(date.getHours()).padStart(2, '0');
+                const minute = String(date.getMinutes()).padStart(2, '0');
+                return `${month}-${day} ${hour}:${minute}`;
             };
 
             // 保持 Tab 状态
@@ -123,6 +141,483 @@
                     localStorage.setItem('monitoringActiveTab', '#' + e.target.id);
                 });
             });
+
+            const initializeStrategyRealtime = function () {
+                const strategyRoot = document.getElementById('strategyConfigRoot');
+                if (!strategyRoot) {
+                    return;
+                }
+
+                const tokenInput = strategyRoot.querySelector('input[name="__RequestVerificationToken"]');
+                const antiForgeryToken = tokenInput ? tokenInput.value : '';
+                const pendingQueue = new Map();
+                const debounceTimers = new Map();
+
+                const strategyEndpoint = '/Monitoring/UpdateStrategyRealtime';
+                const autoApplyEndpoint = '/Monitoring/UpdateAutoApplyRealtime';
+
+                const runInQueue = function (key, task) {
+                    const previous = pendingQueue.get(key) || Promise.resolve();
+                    const next = previous
+                        .catch(function () { })
+                        .then(task);
+
+                    pendingQueue.set(key, next);
+                    next.finally(function () {
+                        if (pendingQueue.get(key) === next) {
+                            pendingQueue.delete(key);
+                        }
+                    });
+
+                    return next;
+                };
+
+                const buildHeaders = function () {
+                    const headers = {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    };
+
+                    if (antiForgeryToken) {
+                        headers.RequestVerificationToken = antiForgeryToken;
+                    }
+
+                    return headers;
+                };
+
+                const getFeedbackHost = function (control) {
+                    return control.closest('.strategy-config-field') ||
+                        control.closest('td') ||
+                        control.parentElement;
+                };
+
+                const setFieldError = function (control, message) {
+                    if (!control) {
+                        return;
+                    }
+
+                    control.classList.add('is-invalid');
+                    const host = getFeedbackHost(control);
+                    if (!host) {
+                        return;
+                    }
+
+                    const key = control.dataset.strategyField || control.dataset.autoapplyField || control.name || 'field';
+                    let feedback = host.querySelector(`.strategy-inline-error[data-field="${key}"]`);
+                    if (!feedback) {
+                        feedback = document.createElement('div');
+                        feedback.className = 'invalid-feedback d-block strategy-inline-error';
+                        feedback.dataset.field = key;
+                        host.appendChild(feedback);
+                    }
+
+                    feedback.textContent = message;
+                };
+
+                const clearFieldError = function (control) {
+                    if (!control) {
+                        return;
+                    }
+
+                    control.classList.remove('is-invalid');
+                    const host = getFeedbackHost(control);
+                    if (!host) {
+                        return;
+                    }
+
+                    const key = control.dataset.strategyField || control.dataset.autoapplyField || control.name || 'field';
+                    const feedback = host.querySelector(`.strategy-inline-error[data-field="${key}"]`);
+                    if (feedback) {
+                        feedback.remove();
+                    }
+                };
+
+                const clearFieldErrors = function (scope, selector) {
+                    scope.querySelectorAll(selector).forEach(function (control) {
+                        clearFieldError(control);
+                    });
+                };
+
+                const applyFieldErrors = function (scope, selectorName, fieldErrors) {
+                    if (!fieldErrors) {
+                        return;
+                    }
+
+                    Object.entries(fieldErrors).forEach(function (entry) {
+                        const fieldName = entry[0];
+                        const message = entry[1];
+                        const control = scope.querySelector(`[${selectorName}="${fieldName}"]`);
+                        if (control) {
+                            setFieldError(control, message);
+                        }
+                    });
+                };
+
+                const setRowStatus = function (row, state, text) {
+                    const badge = row.querySelector('[data-row-status]');
+                    if (!badge) {
+                        return;
+                    }
+
+                    badge.classList.remove('bg-secondary', 'bg-info', 'text-dark', 'bg-success', 'bg-danger');
+
+                    switch (state) {
+                        case 'saving':
+                            badge.classList.add('bg-info', 'text-dark');
+                            badge.textContent = text || '保存中';
+                            break;
+                        case 'saved':
+                            badge.classList.add('bg-success');
+                            badge.textContent = text || '已保存';
+                            break;
+                        case 'error':
+                            badge.classList.add('bg-danger');
+                            badge.textContent = text || '保存失败';
+                            break;
+                        default:
+                            badge.classList.add('bg-secondary');
+                            badge.textContent = text || '未修改';
+                            break;
+                    }
+                };
+
+                const setGlobalStatus = function (state, text) {
+                    const badge = document.getElementById('autoApplyRealtimeStatus');
+                    if (!badge) {
+                        return;
+                    }
+
+                    badge.classList.remove('bg-secondary', 'bg-info', 'text-dark', 'bg-success', 'bg-danger');
+
+                    switch (state) {
+                        case 'saving':
+                            badge.classList.add('bg-info', 'text-dark');
+                            badge.textContent = text || '保存中';
+                            break;
+                        case 'saved':
+                            badge.classList.add('bg-success');
+                            badge.textContent = text || '已保存';
+                            break;
+                        case 'error':
+                            badge.classList.add('bg-danger');
+                            badge.textContent = text || '保存失败';
+                            break;
+                        default:
+                            badge.classList.add('bg-secondary');
+                            badge.textContent = text || '未修改';
+                            break;
+                    }
+                };
+
+                const requestJson = async function (url, payload) {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: buildHeaders(),
+                        credentials: 'same-origin',
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await parseJsonSafe(response);
+                    return { response, data };
+                };
+
+                const getStrategyInt = function (row, fieldName) {
+                    const control = row.querySelector(`[data-strategy-field="${fieldName}"]`);
+                    const value = control ? Number.parseInt(control.value, 10) : 0;
+                    return Number.isNaN(value) ? 0 : value;
+                };
+
+                const getStrategyBool = function (row, fieldName) {
+                    const control = row.querySelector(`[data-strategy-field="${fieldName}"]`);
+                    return !!(control && control.checked);
+                };
+
+                const calculateRoundedQuantity = function (rawQuantity, sellPkgUnitNum) {
+                    if (!Number.isFinite(rawQuantity)) {
+                        return 0;
+                    }
+
+                    if (!Number.isFinite(sellPkgUnitNum) || sellPkgUnitNum <= 1) {
+                        return rawQuantity;
+                    }
+
+                    return Math.ceil(rawQuantity / sellPkgUnitNum) * sellPkgUnitNum;
+                };
+
+                const updateRowQuantityVisibilityAndPreview = function (row) {
+                    const quantityMode = getStrategyInt(row, 'QuantityMode');
+                    const fixedInput = row.querySelector('[data-strategy-field="FixedApplyQuantity"]');
+                    const targetInput = row.querySelector('[data-strategy-field="TargetStockQuantity"]');
+                    const fixedCell = fixedInput ? fixedInput.closest('td') : null;
+                    const targetCell = targetInput ? targetInput.closest('td') : null;
+                    const previewNode = row.querySelector('[data-quantity-preview]');
+
+                    if (fixedInput) {
+                        fixedInput.disabled = quantityMode !== 0;
+                    }
+                    if (targetInput) {
+                        targetInput.disabled = quantityMode !== 1;
+                    }
+
+                    if (fixedCell) {
+                        fixedCell.classList.toggle('strategy-field-muted', quantityMode !== 0);
+                    }
+                    if (targetCell) {
+                        targetCell.classList.toggle('strategy-field-muted', quantityMode !== 1);
+                    }
+
+                    const currentTotal = Number.parseInt(row.dataset.currentTotal || '0', 10);
+                    const sellPkgUnitNum = Number.parseInt(row.dataset.sellPkgUnitNum || '0', 10);
+                    const fixedValue = getStrategyInt(row, 'FixedApplyQuantity');
+                    const targetValue = getStrategyInt(row, 'TargetStockQuantity');
+                    const rawQuantity = quantityMode === 0 ? fixedValue : (targetValue - (Number.isNaN(currentTotal) ? 0 : currentTotal));
+                    const roundedQuantity = rawQuantity > 0
+                        ? calculateRoundedQuantity(rawQuantity, Number.isNaN(sellPkgUnitNum) ? 0 : sellPkgUnitNum)
+                        : 0;
+                    const isConfigured = quantityMode === 0 ? fixedValue > 0 : targetValue > 0;
+
+                    if (previewNode) {
+                        previewNode.textContent = `原始 ${rawQuantity} / 取整 ${roundedQuantity}`;
+                    }
+
+                    const previewCell = previewNode ? previewNode.closest('td') : null;
+                    if (previewCell) {
+                        let badge = previewCell.querySelector('.strategy-missing-badge');
+                        if (!badge && !isConfigured) {
+                            const container = document.createElement('div');
+                            container.className = 'mt-1';
+                            badge = document.createElement('span');
+                            badge.className = 'badge bg-warning text-dark strategy-missing-badge';
+                            badge.textContent = '未配置';
+                            container.appendChild(badge);
+                            previewCell.appendChild(container);
+                        }
+
+                        if (badge) {
+                            badge.classList.toggle('d-none', isConfigured);
+                        }
+                    }
+                };
+
+                const collectStrategyPayload = function (row) {
+                    const cabinetGroupId = Number.parseInt(row.dataset.cabinetGroupId || '0', 10);
+                    const subCode = row.dataset.subCode || '';
+
+                    return {
+                        cabinetGroupId: Number.isNaN(cabinetGroupId) ? 0 : cabinetGroupId,
+                        subCode: subCode,
+                        request: {
+                            isWarningEnabled: getStrategyBool(row, 'IsWarningEnabled'),
+                            isAutoApplyEnabled: getStrategyBool(row, 'IsAutoApplyEnabled'),
+                            warningLine: getStrategyInt(row, 'WarningLine'),
+                            severeShortageLine: getStrategyInt(row, 'SevereShortageLine'),
+                            quantityMode: getStrategyInt(row, 'QuantityMode'),
+                            fixedApplyQuantity: getStrategyInt(row, 'FixedApplyQuantity'),
+                            targetStockQuantity: getStrategyInt(row, 'TargetStockQuantity')
+                        }
+                    };
+                };
+
+                const updateStrategyRow = function (row, reason) {
+                    const rowKey = row.dataset.rowKey || `${row.dataset.cabinetGroupId}::${row.dataset.subCode}`;
+                    const payload = collectStrategyPayload(row);
+                    const payloadFingerprint = JSON.stringify(payload);
+
+                    if (row.dataset.lastPayload === payloadFingerprint && reason !== 'blur') {
+                        return;
+                    }
+
+                    row.dataset.lastPayload = payloadFingerprint;
+                    clearFieldErrors(row, '[data-strategy-field]');
+                    setRowStatus(row, 'saving');
+
+                    runInQueue(`strategy:${rowKey}`, async function () {
+                        const result = await requestJson(strategyEndpoint, payload);
+                        const response = result.response;
+                        const data = result.data;
+
+                        if (!response.ok || !data || !data.success) {
+                            applyFieldErrors(row, 'data-strategy-field', data ? data.fieldErrors : null);
+                            row.dataset.lastPayload = '';
+                            setRowStatus(row, 'error', data && data.message ? data.message : '保存失败');
+                            showAlert(`策略保存失败：${(data && data.message) || `HTTP ${response.status}`}`, 'danger');
+                            return;
+                        }
+
+                        if (data.updatedAt) {
+                            const updatedAtText = formatDateTime(data.updatedAt);
+                            const updatedAtCell = row.querySelector('[data-updated-at]');
+                            if (updatedAtCell && updatedAtText) {
+                                updatedAtCell.textContent = updatedAtText;
+                            }
+                        }
+
+                        setRowStatus(row, 'saved');
+                    });
+                };
+
+                const getAutoApplyField = function (fieldName) {
+                    return strategyRoot.querySelector(`[data-autoapply-field="${fieldName}"]`);
+                };
+
+                const getAutoApplyInt = function (fieldName) {
+                    const control = getAutoApplyField(fieldName);
+                    const value = control ? Number.parseInt(control.value, 10) : 0;
+                    return Number.isNaN(value) ? 0 : value;
+                };
+
+                const getAutoApplyText = function (fieldName) {
+                    const control = getAutoApplyField(fieldName);
+                    return control ? control.value.trim() : '';
+                };
+
+                const getAutoApplyBool = function (fieldName) {
+                    const control = getAutoApplyField(fieldName);
+                    return !!(control && control.checked);
+                };
+
+                const collectAutoApplyPayload = function () {
+                    return {
+                        globalWarningEnabled: getAutoApplyBool('GlobalWarningEnabled'),
+                        enabled: getAutoApplyBool('Enabled'),
+                        triggerMode: getAutoApplyInt('TriggerMode'),
+                        executeTimePoints: getAutoApplyText('ExecuteTimePoints'),
+                        executeWeekDays: getAutoApplyText('ExecuteWeekDays'),
+                        blockRetriggerUntilReplenished: getAutoApplyBool('BlockRetriggerUntilReplenished')
+                    };
+                };
+
+                const updateAutoApply = function () {
+                    const payload = collectAutoApplyPayload();
+                    const payloadFingerprint = JSON.stringify(payload);
+                    const fingerprintHost = strategyRoot.querySelector('.strategy-config-global');
+
+                    if (fingerprintHost && fingerprintHost.dataset.lastPayload === payloadFingerprint) {
+                        return;
+                    }
+
+                    if (fingerprintHost) {
+                        fingerprintHost.dataset.lastPayload = payloadFingerprint;
+                    }
+
+                    clearFieldErrors(strategyRoot, '[data-autoapply-field]');
+                    setGlobalStatus('saving');
+
+                    runInQueue('autoapply:global', async function () {
+                        const result = await requestJson(autoApplyEndpoint, payload);
+                        const response = result.response;
+                        const data = result.data;
+
+                        if (!response.ok || !data || !data.success) {
+                            applyFieldErrors(strategyRoot, 'data-autoapply-field', data ? data.fieldErrors : null);
+                            if (fingerprintHost) {
+                                fingerprintHost.dataset.lastPayload = '';
+                            }
+                            setGlobalStatus('error', data && data.message ? data.message : '保存失败');
+                            showAlert(`自动申领设置保存失败：${(data && data.message) || `HTTP ${response.status}`}`, 'danger');
+                            return;
+                        }
+
+                        const updatedAtLabel = document.getElementById('autoApplyUpdatedAt');
+                        if (updatedAtLabel && data.updatedAt) {
+                            updatedAtLabel.textContent = formatDateTime(data.updatedAt);
+                        }
+
+                        setGlobalStatus('saved');
+                    });
+                };
+
+                const scheduleDebouncedSave = function (key, callback) {
+                    if (debounceTimers.has(key)) {
+                        clearTimeout(debounceTimers.get(key));
+                    }
+
+                    const timer = setTimeout(function () {
+                        debounceTimers.delete(key);
+                        callback();
+                    }, 600);
+
+                    debounceTimers.set(key, timer);
+                };
+
+                const bindStrategyRowEvents = function (row) {
+                    const rowKey = row.dataset.rowKey || `${row.dataset.cabinetGroupId}::${row.dataset.subCode}`;
+                    const controls = row.querySelectorAll('[data-strategy-field]');
+
+                    controls.forEach(function (control) {
+                        const fieldKey = control.dataset.strategyField || '';
+                        const debounceKey = `strategy:${rowKey}:${fieldKey}`;
+                        const isImmediateControl = control.type === 'checkbox' || control.tagName === 'SELECT';
+
+                        if (isImmediateControl) {
+                            control.addEventListener('change', function () {
+                                clearFieldError(control);
+                                updateRowQuantityVisibilityAndPreview(row);
+                                updateStrategyRow(row, 'change');
+                            });
+                            return;
+                        }
+
+                        control.addEventListener('input', function () {
+                            clearFieldError(control);
+                            updateRowQuantityVisibilityAndPreview(row);
+                            scheduleDebouncedSave(debounceKey, function () {
+                                updateStrategyRow(row, 'input');
+                            });
+                        });
+
+                        control.addEventListener('blur', function () {
+                            if (debounceTimers.has(debounceKey)) {
+                                clearTimeout(debounceTimers.get(debounceKey));
+                                debounceTimers.delete(debounceKey);
+                            }
+
+                            clearFieldError(control);
+                            updateRowQuantityVisibilityAndPreview(row);
+                            updateStrategyRow(row, 'blur');
+                        });
+                    });
+
+                    updateRowQuantityVisibilityAndPreview(row);
+                };
+
+                const bindAutoApplyEvents = function () {
+                    const controls = strategyRoot.querySelectorAll('[data-autoapply-field]');
+                    controls.forEach(function (control) {
+                        const fieldKey = control.dataset.autoapplyField || '';
+                        const debounceKey = `autoapply:${fieldKey}`;
+                        const isImmediateControl = control.type === 'checkbox' || control.tagName === 'SELECT';
+
+                        if (isImmediateControl) {
+                            control.addEventListener('change', function () {
+                                clearFieldError(control);
+                                updateAutoApply();
+                            });
+                            return;
+                        }
+
+                        control.addEventListener('input', function () {
+                            clearFieldError(control);
+                            scheduleDebouncedSave(debounceKey, updateAutoApply);
+                        });
+
+                        control.addEventListener('blur', function () {
+                            if (debounceTimers.has(debounceKey)) {
+                                clearTimeout(debounceTimers.get(debounceKey));
+                                debounceTimers.delete(debounceKey);
+                            }
+
+                            clearFieldError(control);
+                            updateAutoApply();
+                        });
+                    });
+                };
+
+                strategyRoot.querySelectorAll('.strategy-config-row').forEach(bindStrategyRowEvents);
+                bindAutoApplyEvents();
+            };
+
+            initializeStrategyRealtime();
 
             document.addEventListener('click', async function (event) {
                 const button = event.target.closest('.js-manual-apply-action');

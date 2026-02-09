@@ -1,11 +1,11 @@
 @model LowValueCabinet.Web.Models.MonitoringViewModel
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>监控策略配置（货柜组 + 商品）</strong>
+<div class="card strategy-config-card" id="strategyConfigRoot">
+    <div class="card-header strategy-config-header d-flex justify-content-between align-items-center">
+        <strong>策略配置（预警 + 自动申领 + 数量规则）</strong>
         <form method="get" class="d-flex align-items-center gap-2">
             <input type="hidden" name="activeTab" value="strategy" />
-            <select name="strategyCabinetGroupId" class="form-select form-select-sm" style="min-width: 220px;">
+            <select name="strategyCabinetGroupId" class="form-select form-select-sm strategy-config-filter-select">
                 <option value="">全部货柜组</option>
                 @foreach (var group in Model.CabinetGroups)
                 {
@@ -20,27 +20,115 @@
         </form>
     </div>
 
-    <div class="card-body">
-        <div class="alert alert-info py-2 small mb-3">
-            申领数量为 0 表示未配置，手动/自动申领都会被阻断。请在本页直接维护后保存。
+    <div class="card-body strategy-config-body">
+        <form id="strategyRealtimeTokenForm" class="d-none">
+            @Html.AntiForgeryToken()
+        </form>
+
+        <section class="strategy-config-global card border-0">
+            <div class="strategy-config-global-header">
+                <h6 class="mb-0">全局触发规则</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="strategy-config-meta-label">实时状态</span>
+                    <span class="badge bg-secondary strategy-global-status" id="autoApplyRealtimeStatus">未修改</span>
+                </div>
+            </div>
+
+            <div class="strategy-config-global-grid">
+                <div class="strategy-config-field strategy-config-field-switch">
+                    <label class="form-label mb-1" for="globalWarningEnabled">启用全局预警</label>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input"
+                               id="globalWarningEnabled"
+                               type="checkbox"
+                               data-autoapply-field="GlobalWarningEnabled"
+                               checked="@Model.AutoApplySetting.GlobalWarningEnabled" />
+                    </div>
+                </div>
+
+                <div class="strategy-config-field strategy-config-field-switch">
+                    <label class="form-label mb-1" for="autoApplyEnabled">启用自动申领</label>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input"
+                               id="autoApplyEnabled"
+                               type="checkbox"
+                               data-autoapply-field="Enabled"
+                               checked="@Model.AutoApplySetting.Enabled" />
+                    </div>
+                </div>
+
+                <div class="strategy-config-field">
+                    <label class="form-label mb-1" for="globalTriggerMode">触发模式</label>
+                    <select id="globalTriggerMode"
+                            class="form-select form-select-sm"
+                            data-autoapply-field="TriggerMode">
+                        <option value="0" selected="@(Model.AutoApplySetting.TriggerMode == 0)">预警线触发</option>
+                        <option value="1" selected="@(Model.AutoApplySetting.TriggerMode == 1)">时间触发</option>
+                        <option value="2" selected="@(Model.AutoApplySetting.TriggerMode == 2)">预警线 + 时间（AND）</option>
+                    </select>
+                </div>
+
+                <div class="strategy-config-field">
+                    <label class="form-label mb-1" for="globalExecuteWeekDays">执行星期（1-7）</label>
+                    <input id="globalExecuteWeekDays"
+                           type="text"
+                           class="form-control form-control-sm"
+                           placeholder="1,3,5"
+                           data-autoapply-field="ExecuteWeekDays"
+                           value="@Model.AutoApplySetting.ExecuteWeekDays" />
+                </div>
+
+                <div class="strategy-config-field">
+                    <label class="form-label mb-1" for="globalExecuteTimePoints">执行时刻（HH:mm）</label>
+                    <input id="globalExecuteTimePoints"
+                           type="text"
+                           class="form-control form-control-sm"
+                           placeholder="09:00,18:00"
+                           data-autoapply-field="ExecuteTimePoints"
+                           value="@Model.AutoApplySetting.ExecuteTimePoints" />
+                </div>
+
+                <div class="strategy-config-field strategy-config-field-switch">
+                    <label class="form-label mb-1" for="globalBlockRetrigger">未补货不重复触发</label>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input"
+                               id="globalBlockRetrigger"
+                               type="checkbox"
+                               data-autoapply-field="BlockRetriggerUntilReplenished"
+                               checked="@Model.AutoApplySetting.BlockRetriggerUntilReplenished" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="strategy-config-meta">
+                <span class="strategy-config-meta-item">最后执行：<strong id="autoApplyLastExecuteTime">@Model.AutoApplyLastExecuteTimeDisplay</strong></span>
+                <span class="strategy-config-meta-item">最近更新：<strong id="autoApplyUpdatedAt">@Model.AutoApplySetting.UpdatedAt.ToString("MM-dd HH:mm")</strong></span>
+            </div>
+        </section>
+
+        <div class="alert alert-info py-2 small strategy-config-hint">
+            触发条件说明：全局预警开启 + 全局自动申领开启 + 商品级开关开启后，按触发模式判定。数量计算统一为“模式计算后再按销售包装含量向上取整”。
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle">
+        <div class="table-responsive strategy-config-table-wrap">
+            <table class="table table-striped table-hover align-middle strategy-config-table">
                 <thead>
                     <tr>
                         <th>货柜组</th>
                         <th>商品编码</th>
-                        <th>商品名称</th>
+                        <th>商品信息</th>
+                        <th>当前库存</th>
                         <th>启用预警</th>
                         <th>启用自动申领</th>
                         <th>预警线</th>
                         <th>严重缺货线</th>
-                        <th>申领数量</th>
-                        <th>补货模式</th>
-                        <th>冷却(分钟)</th>
+                        <th>数量模式</th>
+                        <th>固定申领数量</th>
+                        <th>目标库存</th>
+                        <th>销售包装</th>
+                        <th>计算预览</th>
                         <th>更新时间</th>
-                        <th>操作</th>
+                        <th>状态</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -51,10 +139,15 @@
                     {
                         var strategy = strategyItems[i];
                         var formId = $"strategy-inline-form-{i}";
-                        var rowClass = strategy.IsApplyQuantityConfigured ? string.Empty : "table-warning";
+                        var rowKey = $"{strategy.CabinetGroupId}::{strategy.SubCode}";
 
-                        <tr class="@rowClass">
-                            <td>
+                        <tr class="strategy-config-row"
+                            data-row-key="@rowKey"
+                            data-cabinet-group-id="@strategy.CabinetGroupId"
+                            data-sub-code="@strategy.SubCode"
+                            data-current-total="@strategy.CurrentTotal"
+                            data-sell-pkg-unit-num="@strategy.SellPkgUnitNum">
+                            <td data-label="货柜组">
                                 @strategy.CabinetGroupName
                                 <div class="text-muted small">ID: @strategy.CabinetGroupId</div>
 
@@ -65,79 +158,111 @@
                                     <input type="hidden" name="strategyCabinetGroupId" value="@Model.StrategyCabinetGroupId" />
                                 </form>
                             </td>
-                            <td><code>@strategy.SubCode</code></td>
-                            <td>@strategy.GoodsName</td>
-                            <td>
+                            <td data-label="商品编码"><code>@strategy.SubCode</code></td>
+                            <td data-label="商品信息">
+                                <div>@strategy.GoodsName</div>
+                                <div class="small text-muted">规格：@(strategy.GoodsSpec ?? "-")</div>
+                                <div class="small text-muted">厂家：@(strategy.GoodsManufacturer ?? "-")</div>
+                                <div class="small text-muted">单位：@(strategy.GoodsUnit ?? "-")</div>
+                            </td>
+                            <td data-label="当前库存">@strategy.CurrentTotal</td>
+                            <td data-label="启用预警">
                                 <input type="hidden" form="@formId" name="request.IsWarningEnabled" value="false" />
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input"
-                                           form="@formId"
                                            type="checkbox"
+                                           form="@formId"
                                            name="request.IsWarningEnabled"
                                            value="true"
+                                           data-strategy-field="IsWarningEnabled"
                                            checked="@strategy.Request.IsWarningEnabled" />
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="启用自动申领">
                                 <input type="hidden" form="@formId" name="request.IsAutoApplyEnabled" value="false" />
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input"
-                                           form="@formId"
                                            type="checkbox"
+                                           form="@formId"
                                            name="request.IsAutoApplyEnabled"
                                            value="true"
+                                           data-strategy-field="IsAutoApplyEnabled"
                                            checked="@strategy.Request.IsAutoApplyEnabled" />
                                 </div>
                             </td>
-                            <td>
+                            <td data-label="预警线">
                                 <input type="number"
-                                       form="@formId"
                                        class="form-control form-control-sm"
+                                       form="@formId"
                                        name="request.WarningLine"
                                        value="@strategy.Request.WarningLine"
                                        min="0"
-                                       required />
+                                       required
+                                       data-strategy-field="WarningLine" />
                             </td>
-                            <td>
+                            <td data-label="严重缺货线">
                                 <input type="number"
-                                       form="@formId"
                                        class="form-control form-control-sm"
+                                       form="@formId"
                                        name="request.SevereShortageLine"
                                        value="@strategy.Request.SevereShortageLine"
                                        min="0"
-                                       required />
+                                       required
+                                       data-strategy-field="SevereShortageLine" />
                             </td>
-                            <td>
-                                <input type="number"
-                                       form="@formId"
-                                       class="form-control form-control-sm"
-                                       name="request.DefaultNeedNumber"
-                                       value="@strategy.Request.DefaultNeedNumber"
-                                       min="0"
-                                       required />
-                                @if (!strategy.IsApplyQuantityConfigured)
-                                {
-                                    <div class="text-danger small mt-1">待配置</div>
-                                }
-                            </td>
-                            <td>
-                                <select form="@formId" class="form-select form-select-sm" name="request.QuantityMode">
+                            <td data-label="数量模式">
+                                <select class="form-select form-select-sm"
+                                        form="@formId"
+                                        name="request.QuantityMode"
+                                        data-strategy-field="QuantityMode">
                                     <option value="0" selected="@(strategy.Request.QuantityMode == 0)">固定数量</option>
                                     <option value="1" selected="@(strategy.Request.QuantityMode == 1)">目标库存-当前库存</option>
                                 </select>
                             </td>
-                            <td>
+                            <td data-label="固定申领数量">
                                 <input type="number"
+                                       class="form-control form-control-sm strategy-fixed-input"
                                        form="@formId"
-                                       class="form-control form-control-sm"
-                                       name="request.AutoApplyCooldownMinutes"
-                                       value="@strategy.Request.AutoApplyCooldownMinutes"
+                                       name="request.FixedApplyQuantity"
+                                       value="@strategy.Request.FixedApplyQuantity"
                                        min="0"
-                                       required />
+                                       required
+                                       data-strategy-field="FixedApplyQuantity" />
                             </td>
-                            <td>@strategy.UpdatedAt.ToString("MM-dd HH:mm")</td>
-                            <td>
-                                <button type="submit" form="@formId" class="btn btn-sm btn-primary">保存</button>
+                            <td data-label="目标库存">
+                                <input type="number"
+                                       class="form-control form-control-sm strategy-target-input"
+                                       form="@formId"
+                                       name="request.TargetStockQuantity"
+                                       value="@strategy.Request.TargetStockQuantity"
+                                       min="0"
+                                       required
+                                       data-strategy-field="TargetStockQuantity" />
+                            </td>
+                            <td data-label="销售包装">
+                                <div class="small">单位：@(strategy.SellPkgUnit ?? "-")</div>
+                                <div class="small">规格：@(strategy.SellPkgSpec ?? "-")</div>
+                                <div class="small">含量：@(strategy.SellPkgUnitNum?.ToString() ?? "-")</div>
+                            </td>
+                            <td data-label="计算预览">
+                                <span class="small strategy-quantity-preview" data-quantity-preview>
+                                    原始 @strategy.RawApplyQuantityPreview / 取整 @strategy.RoundedApplyQuantityPreview
+                                </span>
+                                @if (!strategy.IsApplyQuantityConfigured)
+                                {
+                                    <div class="mt-1">
+                                        <span class="badge bg-warning text-dark strategy-missing-badge">未配置</span>
+                                    </div>
+                                }
+                            </td>
+                            <td class="strategy-updated-at" data-updated-at data-label="更新时间">@strategy.UpdatedAt.ToString("MM-dd HH:mm")</td>
+                            <td data-label="状态">
+                                <span class="badge bg-secondary strategy-row-status" data-row-status>未修改</span>
+                                <noscript>
+                                    <div class="mt-2">
+                                        <button type="submit" form="@formId" class="btn btn-sm btn-primary">保存</button>
+                                    </div>
+                                </noscript>
                             </td>
                         </tr>
                     }

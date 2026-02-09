@@ -204,10 +204,12 @@ public class SettingsController : Controller
     public async Task<IActionResult> SaveAutoApply(
         bool enabled,
         int triggerMode,
-        int timeMode,
-        int intervalMinutes,
         string? executeTimePoints,
-        string? executeWeekDays)
+        string? executeWeekDays,
+        bool globalWarningEnabled = true,
+        bool blockRetriggerUntilReplenished = true,
+        int timeMode = 0,
+        int intervalMinutes = 30)
     {
         var setting = await _context.SetAutoApplications.FirstOrDefaultAsync();
         if (setting == null)
@@ -216,18 +218,20 @@ public class SettingsController : Controller
             _context.SetAutoApplications.Add(setting);
         }
 
+        setting.GlobalWarningEnabled = globalWarningEnabled;
         setting.Enabled = enabled;
         setting.TriggerMode = triggerMode;
         setting.TimeMode = timeMode;
         setting.IntervalMinutes = intervalMinutes;
         setting.ExecuteTimePoints = executeTimePoints;
         setting.ExecuteWeekDays = executeWeekDays;
+        setting.BlockRetriggerUntilReplenished = blockRetriggerUntilReplenished;
         setting.UpdatedAt = DateTime.Now;
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = "自动申领设置已保存";
+        TempData["Success"] = "自动申领设置已保存。请在监控中心-策略配置中继续维护。";
 
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction("Index", "Monitoring", new { activeTab = "strategy" });
     }
 
     #endregion

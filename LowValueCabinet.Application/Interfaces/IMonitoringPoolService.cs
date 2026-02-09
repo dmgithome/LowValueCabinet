@@ -60,7 +60,7 @@ public sealed class UpdateMonitoringStrategyRequest
     public bool IsAutoApplyEnabled { get; set; }
     public int WarningLine { get; set; }
     public int SevereShortageLine { get; set; }
-    public int AutoApplyCooldownMinutes { get; set; }
-    public int DefaultNeedNumber { get; set; }
     public int QuantityMode { get; set; }
+    public int FixedApplyQuantity { get; set; }
+    public int TargetStockQuantity { get; set; }
 }

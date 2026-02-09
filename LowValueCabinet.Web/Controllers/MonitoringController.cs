@@ -1,9 +1,13 @@
 using LowValueCabinet.Application.Interfaces;
+using LowValueCabinet.Domain.Common;
+using LowValueCabinet.Domain.Entities.Settings;
 using LowValueCabinet.Domain.Enums;
 using LowValueCabinet.Infrastructure.Data;
+using LowValueCabinet.Infrastructure.Services;
 using LowValueCabinet.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace LowValueCabinet.Web.Controllers;
 
@@ -89,32 +93,65 @@ public class MonitoringController : Controller
             .ToListAsync();
 
         var subCodes = strategies.Select(s => s.SubCode).Distinct().ToList();
-        var goodsNameMap = await _context.Goods
+        var goodsMap = await _context.Goods
             .Where(g => subCodes.Contains(g.SubCode))
-            .Select(g => new { g.SubCode, g.Name })
-            .ToDictionaryAsync(g => g.SubCode, g => g.Name);
+            .ToDictionaryAsync(g => g.SubCode);
+
+        var monitoringItemMap = itemsList.ToDictionary(
+            item => (item.CabinetGroupId, item.SubCode),
+            item => item);
 
         var cabinetGroupNameMap = cabinetGroups.ToDictionary(g => g.Id, g => g.Name);
-        var strategyItems = strategies.Select(s => new MonitoringStrategyRowViewModel
+        var strategyItems = strategies.Select(s =>
         {
-            CabinetGroupId = s.CabinetGroupId,
-            CabinetGroupName = cabinetGroupNameMap.TryGetValue(s.CabinetGroupId, out var groupName)
-                ? groupName
-                : $"货架组 {s.CabinetGroupId}",
-            SubCode = s.SubCode,
-            GoodsName = goodsNameMap.GetValueOrDefault(s.SubCode, "-"),
-            UpdatedAt = s.UpdatedAt,
-            Request = new UpdateMonitoringStrategyRequest
+            goodsMap.TryGetValue(s.SubCode, out var goods);
+            var currentTotal = monitoringItemMap.TryGetValue((s.CabinetGroupId, s.SubCode), out var item)
+                ? item.CurrentTotal
+                : 0;
+            var calculation = ApplyQuantityCalculator.Calculate(s, currentTotal, goods?.SellPkgUnitNum);
+
+            return new MonitoringStrategyRowViewModel
             {
-                IsWarningEnabled = s.IsWarningEnabled,
-                IsAutoApplyEnabled = s.IsAutoApplyEnabled,
-                WarningLine = s.WarningLine,
-                SevereShortageLine = s.SevereShortageLine,
-                AutoApplyCooldownMinutes = s.AutoApplyCooldownMinutes,
-                DefaultNeedNumber = s.DefaultNeedNumber,
-                QuantityMode = s.QuantityMode
-            }
+                CabinetGroupId = s.CabinetGroupId,
+                CabinetGroupName = cabinetGroupNameMap.TryGetValue(s.CabinetGroupId, out var groupName)
+                    ? groupName
+                    : $"货架组 {s.CabinetGroupId}",
+                SubCode = s.SubCode,
+                GoodsName = goods?.Name ?? "-",
+                GoodsSpec = goods?.Spec,
+                GoodsManufacturer = goods?.Manufacturer,
+                GoodsUnit = goods?.Unit,
+                SellPkgUnit = goods?.SellPkgUnit,
+                SellPkgSpec = goods?.SellPkgSpec,
+                SellPkgUnitNum = goods?.SellPkgUnitNum,
+                CurrentTotal = currentTotal,
+                RawApplyQuantityPreview = calculation.RawQuantity,
+                RoundedApplyQuantityPreview = calculation.RoundedQuantity,
+                UpdatedAt = s.UpdatedAt,
+                Request = new UpdateMonitoringStrategyRequest
+                {
+                    IsWarningEnabled = s.IsWarningEnabled,
+                    IsAutoApplyEnabled = s.IsAutoApplyEnabled,
+                    WarningLine = s.WarningLine,
+                    SevereShortageLine = s.SevereShortageLine,
+                    QuantityMode = s.QuantityMode,
+                    FixedApplyQuantity = s.FixedApplyQuantity,
+                    TargetStockQuantity = s.TargetStockQuantity
+                }
+            };
         }).ToList();
+
+        var autoApplySetting = await _context.SetAutoApplications
+            .AsNoTracking()
+            .FirstOrDefaultAsync() ?? new SetAutoApplication
+            {
+                GlobalWarningEnabled = true,
+                Enabled = false,
+                TriggerMode = 0,
+                BlockRetriggerUntilReplenished = true,
+                CreatedAt = DateTime.Now,
+                UpdatedAt = DateTime.Now
+            };
 
         var viewModel = new MonitoringViewModel
         {
@@ -124,6 +161,17 @@ public class MonitoringController : Controller
             ReplenishItems = replenishItems.ToList(),
             CabinetGroups = cabinetGroups,
             StrategyItems = strategyItems,
+            AutoApplySetting = new AutoApplySettingsViewModel
+            {
+                GlobalWarningEnabled = autoApplySetting.GlobalWarningEnabled,
+                Enabled = autoApplySetting.Enabled,
+                TriggerMode = autoApplySetting.TriggerMode,
+                ExecuteTimePoints = autoApplySetting.ExecuteTimePoints,
+                ExecuteWeekDays = autoApplySetting.ExecuteWeekDays,
+                BlockRetriggerUntilReplenished = autoApplySetting.BlockRetriggerUntilReplenished,
+                LastExecuteTime = autoApplySetting.LastExecuteTime,
+                UpdatedAt = autoApplySetting.UpdatedAt
+            },
             StrategyCabinetGroupId = strategyCabinetGroupId,
             ActiveTab = NormalizeTab(activeTab)
         };
@@ -160,7 +208,7 @@ public class MonitoringController : Controller
         UpdateMonitoringStrategyRequest request,
         int? strategyCabinetGroupId)
     {
-        var result = await _monitoringPoolService.UpdateStrategyAsync(cabinetGroupId, subCode, request);
+        var result = await UpdateStrategyInternalAsync(cabinetGroupId, subCode, request);
 
         if (!result.IsSuccess)
         {
@@ -181,13 +229,81 @@ public class MonitoringController : Controller
     }
 
     /// <summary>
+    /// 策略配置实时保存（JSON）
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateStrategyRealtime([FromBody] UpdateStrategyRealtimeRequest? request)
+    {
+        if (request == null || request.Request == null || request.CabinetGroupId <= 0 || string.IsNullOrWhiteSpace(request.SubCode))
+        {
+            return BadRequest(RealtimeSaveResponse.Fail("参数不完整", new Dictionary<string, string>
+            {
+                ["SubCode"] = "请提供有效的货柜组与商品编码"
+            }));
+        }
+
+        var result = await UpdateStrategyInternalAsync(request.CabinetGroupId, request.SubCode, request.Request);
+        if (!result.IsSuccess)
+        {
+            var fieldErrors = MapStrategyErrorToField(result.ErrorMessage);
+            return BadRequest(RealtimeSaveResponse.Fail(result.ErrorMessage ?? "监控策略保存失败", fieldErrors));
+        }
+
+        var updatedAt = await _context.MonitoringStrategies
+            .AsNoTracking()
+            .Where(s => s.CabinetGroupId == request.CabinetGroupId && s.SubCode == request.SubCode)
+            .Select(s => (DateTime?)s.UpdatedAt)
+            .FirstOrDefaultAsync();
+
+        return Ok(RealtimeSaveResponse.Ok("监控策略已更新", updatedAt));
+    }
+
+    /// <summary>
+    /// 自动申领全局设置实时保存（JSON）
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAutoApplyRealtime([FromBody] UpdateAutoApplySettingsRequest? request)
+    {
+        if (request == null)
+        {
+            return BadRequest(RealtimeSaveResponse.Fail("请求体不能为空"));
+        }
+
+        var fieldErrors = ValidateAutoApplyRequest(request);
+        if (fieldErrors.Count > 0)
+        {
+            return BadRequest(RealtimeSaveResponse.Fail("参数校验失败", fieldErrors));
+        }
+
+        var setting = await _context.SetAutoApplications.FirstOrDefaultAsync();
+        if (setting == null)
+        {
+            setting = new SetAutoApplication();
+            _context.SetAutoApplications.Add(setting);
+        }
+
+        setting.GlobalWarningEnabled = request.GlobalWarningEnabled;
+        setting.Enabled = request.Enabled;
+        setting.TriggerMode = request.TriggerMode;
+        setting.ExecuteTimePoints = NormalizeOptionalText(request.ExecuteTimePoints);
+        setting.ExecuteWeekDays = NormalizeOptionalText(request.ExecuteWeekDays);
+        setting.BlockRetriggerUntilReplenished = request.BlockRetriggerUntilReplenished;
+        setting.UpdatedAt = DateTime.Now;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(RealtimeSaveResponse.Ok("自动申领设置已更新", setting.UpdatedAt));
+    }
+
+    /// <summary>
     /// 手动申领
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ManualApply(int cabinetGroupId, string subCode)
     {
-        // 获取策略中的申领数量
         var strategy = await _monitoringPoolService.GetStrategyAsync(cabinetGroupId, subCode);
         if (strategy == null)
         {
@@ -199,7 +315,14 @@ public class MonitoringController : Controller
             });
         }
 
-        if (strategy.DefaultNeedNumber <= 0)
+        var monitoringItem = await _monitoringPoolService.GetMonitoringItemAsync(cabinetGroupId, subCode);
+        var currentTotal = monitoringItem?.CurrentTotal ?? 0;
+        var goods = await _context.Goods
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.SubCode == subCode);
+        var calculation = ApplyQuantityCalculator.Calculate(strategy, currentTotal, goods?.SellPkgUnitNum);
+
+        if (!calculation.IsConfigured)
         {
             TempData["Error"] = BuildApplyQuantityNotConfiguredMessage(subCode);
             return RedirectToAction(nameof(Index), new
@@ -209,7 +332,17 @@ public class MonitoringController : Controller
             });
         }
 
-        var quantity = strategy.DefaultNeedNumber;
+        if (calculation.RoundedQuantity <= 0)
+        {
+            TempData["Error"] = $"商品 {subCode} 当前库存已满足目标，当前无需申领。";
+            return RedirectToAction(nameof(Index), new
+            {
+                activeTab = "strategy",
+                strategyCabinetGroupId = cabinetGroupId
+            });
+        }
+
+        var quantity = calculation.RoundedQuantity;
 
         var result = await _applyService.ManualApplyAsync(cabinetGroupId, subCode, quantity, User.Identity?.Name);
 
@@ -265,6 +398,174 @@ public class MonitoringController : Controller
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<Result> UpdateStrategyInternalAsync(
+        int cabinetGroupId,
+        string subCode,
+        UpdateMonitoringStrategyRequest request)
+    {
+        if (request == null)
+        {
+            return Result.Failure("请求参数不能为空");
+        }
+
+        return await _monitoringPoolService.UpdateStrategyAsync(cabinetGroupId, subCode, request);
+    }
+
+    private static IReadOnlyDictionary<string, string> MapStrategyErrorToField(string? errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(errorMessage))
+        {
+            return new Dictionary<string, string>();
+        }
+
+        var fieldErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (errorMessage.Contains("严重缺货线", StringComparison.Ordinal))
+        {
+            fieldErrors["SevereShortageLine"] = errorMessage;
+        }
+        else if (errorMessage.Contains("预警线", StringComparison.Ordinal))
+        {
+            fieldErrors["WarningLine"] = errorMessage;
+        }
+        else if (errorMessage.Contains("补货模式", StringComparison.Ordinal))
+        {
+            fieldErrors["QuantityMode"] = errorMessage;
+        }
+        else if (errorMessage.Contains("固定申领数量", StringComparison.Ordinal))
+        {
+            fieldErrors["FixedApplyQuantity"] = errorMessage;
+        }
+        else if (errorMessage.Contains("目标库存", StringComparison.Ordinal))
+        {
+            fieldErrors["TargetStockQuantity"] = errorMessage;
+        }
+
+        return fieldErrors;
+    }
+
+    private static Dictionary<string, string> ValidateAutoApplyRequest(UpdateAutoApplySettingsRequest request)
+    {
+        var fieldErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (request.TriggerMode is < 0 or > 2)
+        {
+            fieldErrors["TriggerMode"] = "触发模式无效";
+        }
+
+        if (fieldErrors.Count > 0)
+        {
+            return fieldErrors;
+        }
+
+        if (!request.Enabled)
+        {
+            return fieldErrors;
+        }
+
+        if (!TryNormalizeWeekDays(request.ExecuteWeekDays, out var normalizedWeekDays, out var weekDayError))
+        {
+            fieldErrors["ExecuteWeekDays"] = weekDayError;
+        }
+        else
+        {
+            request.ExecuteWeekDays = normalizedWeekDays;
+        }
+
+        if (!TryNormalizeTimePoints(request.ExecuteTimePoints, out var normalizedTimePoints, out var timePointError))
+        {
+            fieldErrors["ExecuteTimePoints"] = timePointError;
+        }
+        else
+        {
+            request.ExecuteTimePoints = normalizedTimePoints;
+        }
+
+        return fieldErrors;
+    }
+
+    private static bool TryNormalizeTimePoints(string? rawValue, out string normalized, out string errorMessage)
+    {
+        normalized = string.Empty;
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            errorMessage = "请至少配置一个执行时间点（格式 HH:mm）";
+            return false;
+        }
+
+        var normalizedPoints = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var segment in rawValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!TimeSpan.TryParseExact(segment, @"hh\:mm", CultureInfo.InvariantCulture, out var time))
+            {
+                errorMessage = $"无效时间点: {segment}，请使用 HH:mm 格式";
+                return false;
+            }
+
+            var point = time.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+            if (seen.Add(point))
+            {
+                normalizedPoints.Add(point);
+            }
+        }
+
+        if (normalizedPoints.Count == 0)
+        {
+            errorMessage = "请至少配置一个执行时间点（格式 HH:mm）";
+            return false;
+        }
+
+        normalized = string.Join(",", normalizedPoints);
+        return true;
+    }
+
+    private static bool TryNormalizeWeekDays(string? rawValue, out string normalized, out string errorMessage)
+    {
+        normalized = string.Empty;
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            errorMessage = "请配置执行星期（1=周一，7=周日）";
+            return false;
+        }
+
+        var weekDays = new SortedSet<int>();
+        foreach (var segment in rawValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(segment, out var day) || day < 1 || day > 7)
+            {
+                errorMessage = $"无效星期配置: {segment}，允许范围为 1 到 7";
+                return false;
+            }
+
+            weekDays.Add(day);
+        }
+
+        if (weekDays.Count == 0)
+        {
+            errorMessage = "请至少配置一个执行星期（1=周一，7=周日）";
+            return false;
+        }
+
+        normalized = string.Join(",", weekDays);
+        return true;
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim();
     }
 
     private static string NormalizeTab(string? activeTab)

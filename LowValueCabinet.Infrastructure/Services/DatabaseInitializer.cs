@@ -4,6 +4,8 @@ using LowValueCabinet.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Data;
+using System.Data.Common;
 
 namespace LowValueCabinet.Infrastructure.Services;
 
@@ -121,5 +123,186 @@ public class DatabaseInitializer
             await _context.SaveChangesAsync();
             _logger.LogInformation("批量更新了 {Count} 个 SPD 端点的 BaseUrl 为 {BaseUrl}", updatedCount, baseUrl);
         }
+    }
+
+    /// <summary>
+    /// 兼容历史数据库：若 SetAutoApplications 缺少 TriggerMode 列则自动补齐。
+    /// </summary>
+    public async Task EnsureAutoApplyTriggerModeColumnAsync(CancellationToken cancellationToken = default)
+    {
+        var connection = _context.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            await EnsureColumnAsync(
+                connection,
+                tableName: "SetAutoApplications",
+                columnName: "TriggerMode",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 0",
+                warningMessage: "检测到历史数据库缺少 SetAutoApplications.TriggerMode 列，已自动补齐。",
+                cancellationToken);
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 兼容历史数据库：补齐策略配置二次重构所需列并执行回填。
+    /// </summary>
+    public async Task EnsureStrategyConfigColumnsAsync(CancellationToken cancellationToken = default)
+    {
+        var connection = _context.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            await EnsureColumnAsync(
+                connection,
+                tableName: "SetAutoApplications",
+                columnName: "TriggerMode",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 0",
+                warningMessage: "检测到历史数据库缺少 SetAutoApplications.TriggerMode 列，已自动补齐。",
+                cancellationToken);
+
+            await EnsureColumnAsync(
+                connection,
+                tableName: "SetAutoApplications",
+                columnName: "GlobalWarningEnabled",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 1",
+                warningMessage: "检测到历史数据库缺少 SetAutoApplications.GlobalWarningEnabled 列，已自动补齐。",
+                cancellationToken);
+
+            await EnsureColumnAsync(
+                connection,
+                tableName: "SetAutoApplications",
+                columnName: "BlockRetriggerUntilReplenished",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 1",
+                warningMessage: "检测到历史数据库缺少 SetAutoApplications.BlockRetriggerUntilReplenished 列，已自动补齐。",
+                cancellationToken);
+
+            await EnsureColumnAsync(
+                connection,
+                tableName: "MonitoringStrategies",
+                columnName: "FixedApplyQuantity",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 0",
+                warningMessage: "检测到历史数据库缺少 MonitoringStrategies.FixedApplyQuantity 列，已自动补齐。",
+                cancellationToken);
+
+            await EnsureColumnAsync(
+                connection,
+                tableName: "MonitoringStrategies",
+                columnName: "TargetStockQuantity",
+                columnDefinition: "INTEGER NOT NULL DEFAULT 0",
+                warningMessage: "检测到历史数据库缺少 MonitoringStrategies.TargetStockQuantity 列，已自动补齐。",
+                cancellationToken);
+
+            await BackfillStrategyQuantityColumnsAsync(connection, cancellationToken);
+            await BackfillAutoApplyGlobalColumnsAsync(connection, cancellationToken);
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static async Task<bool> HasColumnAsync(
+        DbConnection connection,
+        string tableName,
+        string columnName,
+        CancellationToken cancellationToken)
+    {
+        await using var checkCommand = connection.CreateCommand();
+        checkCommand.CommandText = $"PRAGMA table_info('{tableName}');";
+
+        await using var reader = await checkCommand.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task EnsureColumnAsync(
+        DbConnection connection,
+        string tableName,
+        string columnName,
+        string columnDefinition,
+        string warningMessage,
+        CancellationToken cancellationToken)
+    {
+        if (await HasColumnAsync(connection, tableName, columnName, cancellationToken))
+        {
+            return;
+        }
+
+        await using var alterCommand = connection.CreateCommand();
+        alterCommand.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};";
+        await alterCommand.ExecuteNonQueryAsync(cancellationToken);
+        _logger.LogWarning(warningMessage);
+    }
+
+    private static async Task BackfillStrategyQuantityColumnsAsync(
+        DbConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var updateCommand = connection.CreateCommand();
+        updateCommand.CommandText = """
+            UPDATE MonitoringStrategies
+            SET
+                FixedApplyQuantity = CASE
+                    WHEN QuantityMode = 0 AND (FixedApplyQuantity IS NULL OR FixedApplyQuantity = 0)
+                    THEN COALESCE(DefaultNeedNumber, 0)
+                    ELSE FixedApplyQuantity
+                END,
+                TargetStockQuantity = CASE
+                    WHEN QuantityMode = 1 AND (TargetStockQuantity IS NULL OR TargetStockQuantity = 0)
+                    THEN COALESCE(DefaultNeedNumber, 0)
+                    ELSE TargetStockQuantity
+                END;
+            """;
+
+        await updateCommand.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task BackfillAutoApplyGlobalColumnsAsync(
+        DbConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var updateCommand = connection.CreateCommand();
+        updateCommand.CommandText = """
+            UPDATE SetAutoApplications
+            SET
+                GlobalWarningEnabled = CASE
+                    WHEN GlobalWarningEnabled IS NULL THEN 1
+                    ELSE GlobalWarningEnabled
+                END,
+                BlockRetriggerUntilReplenished = CASE
+                    WHEN BlockRetriggerUntilReplenished IS NULL THEN 1
+                    ELSE BlockRetriggerUntilReplenished
+                END;
+            """;
+
+        await updateCommand.ExecuteNonQueryAsync(cancellationToken);
     }
 }
