@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using LowValueCabinet.Application.Common;
 using LowValueCabinet.Application.Interfaces;
@@ -71,6 +72,100 @@ public class SpdService : ISpdService
     {
         var url = await GetEndpointUrlAsync("科室申领");
         return !string.IsNullOrEmpty(url) ? url : _options.SubmitOrderUrl;
+    }
+
+    private async Task<string?> GetBindRepositoryUrlAsync()
+    {
+        var url = await GetEndpointUrlAsync("绑定仓库");
+        return !string.IsNullOrEmpty(url) ? url : _options.BindRepositoryUrl;
+    }
+
+    private async Task<string?> GetUnbindRepositoryUrlAsync()
+    {
+        var url = await GetEndpointUrlAsync("解绑仓库");
+        return !string.IsNullOrEmpty(url) ? url : _options.UnbindRepositoryUrl;
+    }
+
+    private static bool IsSpdSuccess(JsonObject? obj, out string? message)
+    {
+        message = null;
+        if (obj == null)
+            return false;
+
+        static int? GetInt(JsonObject o, string key)
+        {
+            if (o[key] is not JsonValue v)
+                return null;
+
+            if (v.TryGetValue<int>(out var i))
+                return i;
+
+            if (v.TryGetValue<long>(out var l))
+                return (int)l;
+
+            if (v.TryGetValue<string>(out var s) && int.TryParse(s, out var parsed))
+                return parsed;
+
+            return null;
+        }
+
+        static bool? GetBool(JsonObject o, string key)
+        {
+            if (o[key] is not JsonValue v)
+                return null;
+
+            if (v.TryGetValue<bool>(out var b))
+                return b;
+
+            if (v.TryGetValue<string>(out var s) && bool.TryParse(s, out var parsed))
+                return parsed;
+
+            return null;
+        }
+
+        static string? GetString(JsonObject o, string key)
+        {
+            if (o[key] is not JsonValue v)
+                return null;
+
+            if (v.TryGetValue<string>(out var s))
+                return s;
+
+            return v.ToString();
+        }
+
+        // message candidates
+        message = GetString(obj, "message")
+                  ?? GetString(obj, "msg")
+                  ?? GetString(obj, "resultMsg");
+
+        // success variants (cover both hcw + old lvcabinetWeb style)
+        var code = GetInt(obj, "code");
+        var status = GetInt(obj, "status");
+        var success = GetBool(obj, "success");
+        var resultSuccess = GetBool(obj, "resultSuccess");
+
+        if (code == 200 || status == 200 || success == true || resultSuccess == true)
+            return true;
+
+        return false;
+    }
+
+    private static async Task<JsonObject?> ReadJsonObjectSafeAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            var content = await response.Content.ReadAsStringAsync();
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+
+            var node = JsonNode.Parse(content);
+            return node as JsonObject;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -472,6 +567,102 @@ public class SpdService : ISpdService
             _logger.LogError(ex, "申领单提交异常: OrderNo={OrderNo}", order.Code);
             return Result.Failure<string>($"申领单提交异常: {ex.Message}");
         }
+    }
+
+    // ========================================
+    // 仓库绑定（SPD）
+    // ========================================
+
+    public async Task<Result> BindRepositoryAsync(int rpId, string sdCode, string sdIp, int sdType, string rpName)
+    {
+        var bindUrl = await GetBindRepositoryUrlAsync();
+        if (string.IsNullOrWhiteSpace(bindUrl))
+            return Result.Failure("绑定仓库 URL 未配置");
+
+        if (rpId <= 0 || string.IsNullOrWhiteSpace(sdCode) || string.IsNullOrWhiteSpace(sdIp) || sdType <= 0 || string.IsNullOrWhiteSpace(rpName))
+            return Result.Failure("参数不能为空");
+
+        try
+        {
+            var body = new
+            {
+                rpId = rpId,
+                sdCode = sdCode,
+                sdIp = sdIp,
+                sdType = sdType
+            };
+
+            _logger.LogInformation("开始绑定 SPD 仓库: Url={Url}, RpId={RpId}, SdCode={SdCode}, SdIp={SdIp}, SdType={SdType}",
+                bindUrl, rpId, sdCode, sdIp, sdType);
+
+            var response = await _httpClient.PostAsJsonAsync(bindUrl, body);
+            var obj = await ReadJsonObjectSafeAsync(response);
+
+            if (obj != null && IsSpdSuccess(obj, out var msg))
+            {
+                _logger.LogInformation("绑定 SPD 仓库成功: RpId={RpId}", rpId);
+                return Result.Success();
+            }
+
+            var errorMessage = obj?["message"]?.ToString()
+                              ?? obj?["msg"]?.ToString()
+                              ?? obj?["resultMsg"]?.ToString()
+                              ?? (response.IsSuccessStatusCode ? "SPD 返回失败" : $"HTTP {(int)response.StatusCode}");
+
+            _logger.LogWarning("绑定 SPD 仓库失败: RpId={RpId}, Error={Error}", rpId, errorMessage);
+            return Result.Failure(errorMessage);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "绑定 SPD 仓库异常: RpId={RpId}", rpId);
+            return Result.Failure($"异常: {ex.Message}");
+        }
+    }
+
+    public async Task<Result> UnbindRepositoryAsync(string sdCode)
+    {
+        var unbindUrl = await GetUnbindRepositoryUrlAsync();
+        if (string.IsNullOrWhiteSpace(unbindUrl))
+            return Result.Failure("解绑仓库 URL 未配置");
+
+        if (string.IsNullOrWhiteSpace(sdCode))
+            return Result.Failure("参数不能为空");
+
+        try
+        {
+            var url = $"{unbindUrl}?sdCode={Uri.EscapeDataString(sdCode)}";
+            _logger.LogInformation("开始解绑 SPD 仓库: Url={Url}, SdCode={SdCode}", url, sdCode);
+
+            var response = await _httpClient.GetAsync(url);
+            var obj = await ReadJsonObjectSafeAsync(response);
+
+            if (obj != null && IsSpdSuccess(obj, out var msg))
+            {
+                _logger.LogInformation("解绑 SPD 仓库成功: SdCode={SdCode}", sdCode);
+                return Result.Success();
+            }
+
+            var errorMessage = obj?["message"]?.ToString()
+                              ?? obj?["msg"]?.ToString()
+                              ?? obj?["resultMsg"]?.ToString()
+                              ?? (response.IsSuccessStatusCode ? "SPD 返回失败" : $"HTTP {(int)response.StatusCode}");
+
+            _logger.LogWarning("解绑 SPD 仓库失败: SdCode={SdCode}, Error={Error}", sdCode, errorMessage);
+            return Result.Failure(errorMessage);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "解绑 SPD 仓库异常: SdCode={SdCode}", sdCode);
+            return Result.Failure($"异常: {ex.Message}");
+        }
+    }
+
+    public async Task<Result> ForceUnbindRepositoryAsync(int rpId)
+    {
+        if (rpId <= 0)
+            return Result.Failure("参数不能为空");
+
+        return await UnbindRepositoryAsync(rpId.ToString());
     }
 
     // ========================================

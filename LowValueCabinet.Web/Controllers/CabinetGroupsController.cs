@@ -22,18 +22,34 @@ public class CabinetGroupsController : Controller
         _context = context;
     }
 
+    private async Task<(string Ip, bool Configured)> GetSpdBindLocalIpAsync()
+    {
+        var settings = await _context.MqttSettings.AsNoTracking().FirstOrDefaultAsync();
+        var ip = settings?.LocalHostIp;
+        if (string.IsNullOrWhiteSpace(ip))
+            return ("127.0.0.1", false);
+
+        return (ip.Trim(), true);
+    }
+
     public async Task<IActionResult> Index(int pageIndex = 1, int pageSize = 20)
     {
         var result = await _cabinetService.GetCabinetGroupsAsync(pageIndex, pageSize);
+        var (ip, configured) = await GetSpdBindLocalIpAsync();
+        ViewBag.SpdBindLocalIp = ip;
+        ViewBag.IsSpdBindLocalIpConfigured = configured;
         return View(result);
     }
 
     public async Task<IActionResult> Create()
     {
+        var (ip, configured) = await GetSpdBindLocalIpAsync();
         var viewModel = new CabinetGroupEditViewModel
         {
             CabinetGroup = new CabinetGroup(),
-            RepositoryList = await GetRepositoryListAsync()
+            RepositoryList = await GetRepositoryListAsync(),
+            SpdBindLocalIp = ip,
+            IsSpdBindLocalIpConfigured = configured
         };
         return View(viewModel);
     }
@@ -45,6 +61,9 @@ public class CabinetGroupsController : Controller
         if (!ModelState.IsValid)
         {
             viewModel.RepositoryList = await GetRepositoryListAsync();
+            var (ip, configured) = await GetSpdBindLocalIpAsync();
+            viewModel.SpdBindLocalIp = ip;
+            viewModel.IsSpdBindLocalIpConfigured = configured;
             return View(viewModel);
         }
 
@@ -65,6 +84,11 @@ public class CabinetGroupsController : Controller
 
         ModelState.AddModelError("", result.ErrorMessage ?? "创建失败");
         viewModel.RepositoryList = await GetRepositoryListAsync();
+        {
+            var (ip, configured) = await GetSpdBindLocalIpAsync();
+            viewModel.SpdBindLocalIp = ip;
+            viewModel.IsSpdBindLocalIpConfigured = configured;
+        }
         return View(viewModel);
     }
 
@@ -74,10 +98,13 @@ public class CabinetGroupsController : Controller
         if (group == null)
             return NotFound();
 
+        var (ip, configured) = await GetSpdBindLocalIpAsync();
         var viewModel = new CabinetGroupEditViewModel
         {
             CabinetGroup = group,
-            RepositoryList = await GetRepositoryListAsync(group.RpId)
+            RepositoryList = await GetRepositoryListAsync(group.RpId),
+            SpdBindLocalIp = ip,
+            IsSpdBindLocalIpConfigured = configured
         };
         return View(viewModel);
     }
@@ -89,6 +116,9 @@ public class CabinetGroupsController : Controller
         if (!ModelState.IsValid)
         {
             viewModel.RepositoryList = await GetRepositoryListAsync(viewModel.CabinetGroup.RpId);
+            var (ip, configured) = await GetSpdBindLocalIpAsync();
+            viewModel.SpdBindLocalIp = ip;
+            viewModel.IsSpdBindLocalIpConfigured = configured;
             return View(viewModel);
         }
 
@@ -113,6 +143,11 @@ public class CabinetGroupsController : Controller
 
         ModelState.AddModelError("", result.ErrorMessage ?? "更新失败");
         viewModel.RepositoryList = await GetRepositoryListAsync(viewModel.CabinetGroup.RpId);
+        {
+            var (ip, configured) = await GetSpdBindLocalIpAsync();
+            viewModel.SpdBindLocalIp = ip;
+            viewModel.IsSpdBindLocalIpConfigured = configured;
+        }
         return View(viewModel);
     }
 

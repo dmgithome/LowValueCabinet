@@ -120,22 +120,16 @@ public class DeviceControlService : IDeviceControlService
 
     public async Task<Result> BroadcastDiscoverCabinetsCompatAsync()
     {
-        // 兼容老固件：先发 topCommand，再发 mesh 广播（与老项目行为一致）
+        // 兼容发现仅发送 TopCommand（与 Mesh 发现完全区分）
         var topResult = await _mqttService.PublishAsync("topCommand", "{'command':'getCabinetInfo'}");
-        var meshResult = await BroadcastDiscoverCabinetsAsync();
 
-        if (topResult.IsSuccess || meshResult.IsSuccess)
+        if (topResult.IsSuccess)
         {
-            _logger.LogInformation(
-                "兼容发现货柜命令已发送: TopCommand={TopSuccess}, Mesh={MeshSuccess}",
-                topResult.IsSuccess,
-                meshResult.IsSuccess);
-
+            _logger.LogInformation("兼容发现货柜命令已发送: TopCommand=true");
             return Result.Success();
         }
 
-        return Result.Failure(
-            $"兼容发现失败（TopCommand: {topResult.ErrorMessage ?? "发送失败"}；Mesh: {meshResult.ErrorMessage ?? "发送失败"}）");
+        return Result.Failure($"兼容发现失败（TopCommand: {topResult.ErrorMessage ?? "发送失败"}）");
     }
 
     public async Task<List<DiscoveredDevice>> GetDiscoveredDevicesAsync()

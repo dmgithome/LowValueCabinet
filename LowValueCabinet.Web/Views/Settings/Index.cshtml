@@ -7,11 +7,12 @@
     ViewData["Title"] = "配置中心";
 }
 
-<div class="container-fluid">
-    <h2 class="mb-4">配置中心</h2>
+<div class="page-header">
+    <h1 class="page-title">配置中心</h1>
+    <p class="page-subtitle">管理系统各模块的配置参数</p>
+</div>
 
-
-    <!-- Tab 导航 -->
+<!-- Tab 导航 -->
     <ul class="nav nav-tabs" id="settingsTab" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="endpoints-tab" data-bs-toggle="tab" data-bs-target="#endpoints" type="button">
@@ -70,53 +71,55 @@
                         </div>
                     </div>
 
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>名称</th>
-                                <th>URL</th>
-                                <th>类型</th>
-                                <th>状态</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var endpoint in Model.Endpoints)
-                            {
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
                                 <tr>
-                                    <td>@endpoint.Name</td>
-                                    <td><code class="text-break">@endpoint.Url</code></td>
-                                    <td>@endpoint.Type</td>
-                                    <td>
-                                        @if (endpoint.IsEnabled)
-                                        {
-                                            <span class="badge bg-success">启用</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">禁用</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <button type="button" class="btn btn-sm btn-outline-primary"
-                                                data-bs-toggle="modal" data-bs-target="#editEndpointModal"
-                                                data-id="@endpoint.Id" data-name="@endpoint.Name"
-                                                data-url="@endpoint.Url" data-type="@endpoint.Type"
-                                                data-enabled="@endpoint.IsEnabled.ToString().ToLower()"
-                                                data-description="@endpoint.Description">
-                                            编辑
-                                        </button>
-                                        <form method="post" asp-action="DeleteEndpoint" class="d-inline"
-                                              onsubmit="return confirm('确定要删除此端点吗？');">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@endpoint.Id" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
-                                        </form>
-                                    </td>
+                                    <th>名称</th>
+                                    <th>URL</th>
+                                    <th>类型</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var endpoint in Model.Endpoints)
+                                {
+                                    <tr>
+                                        <td>@endpoint.Name</td>
+                                        <td><code class="text-break">@endpoint.Url</code></td>
+                                        <td>@endpoint.Type</td>
+                                        <td>
+                                            @if (endpoint.IsEnabled)
+                                            {
+                                                <span class="badge bg-success">启用</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">禁用</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                                    data-bs-toggle="modal" data-bs-target="#editEndpointModal"
+                                                    data-id="@endpoint.Id" data-name="@endpoint.Name"
+                                                    data-url="@endpoint.Url" data-type="@endpoint.Type"
+                                                    data-enabled="@endpoint.IsEnabled.ToString().ToLower()"
+                                                    data-description="@endpoint.Description">
+                                                编辑
+                                            </button>
+                                            <form method="post" asp-action="DeleteEndpoint" class="d-inline"
+                                                  onsubmit="return confirm('确定要删除此端点吗？');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@endpoint.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
 
                     <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addEndpointModal">
                         添加端点
@@ -256,40 +259,42 @@
                         </div>
                     </div>
 
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>配置键</th>
-                                <th>值</th>
-                                <th>描述</th>
-                                <th>更新时间</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var config in Model.SystemConfigs)
-                            {
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
                                 <tr>
-                                    <td><code>@config.Key</code></td>
-                                    <td>
-                                        @if (config.BoolValue.HasValue)
-                                        {
-                                            <span>@(config.BoolValue.Value ? "是" : "否")</span>
-                                        }
-                                        else if (config.NumberValue.HasValue)
-                                        {
-                                            <span>@config.NumberValue.Value</span>
-                                        }
-                                        else
-                                        {
-                                            <span>@config.StringValue</span>
-                                        }
-                                    </td>
-                                    <td>@config.Description</td>
-                                    <td>@config.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                    <th>配置键</th>
+                                    <th>值</th>
+                                    <th>描述</th>
+                                    <th>更新时间</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var config in Model.SystemConfigs)
+                                {
+                                    <tr>
+                                        <td><code>@config.Key</code></td>
+                                        <td>
+                                            @if (config.BoolValue.HasValue)
+                                            {
+                                                <span>@(config.BoolValue.Value ? "是" : "否")</span>
+                                            }
+                                            else if (config.NumberValue.HasValue)
+                                            {
+                                                <span>@config.NumberValue.Value</span>
+                                            }
+                                            else
+                                            {
+                                                <span>@config.StringValue</span>
+                                            }
+                                        </td>
+                                        <td>@config.Description</td>
+                                        <td>@config.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
 
                     @if (!Model.SystemConfigs.Any())
                     {
@@ -301,7 +306,6 @@
             </div>
         </div>
     </div>
-</div>
 
 <!-- 添加端点模态框 -->
 <div class="modal fade" id="addEndpointModal" tabindex="-1">

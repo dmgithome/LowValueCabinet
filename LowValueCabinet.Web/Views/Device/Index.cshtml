@@ -7,12 +7,15 @@
     var selectedGroupId = ViewBag.SelectedGroupId as int?;
 }
 
-<div class="container-fluid">
-    <h2 class="mb-4">设备控制</h2>
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="page-title">设备控制</h1>
+        <p class="page-subtitle">管理货柜设备的操作与状态</p>
+    </div>
+</div>
 
-
-    <!-- 筛选和全局操作 -->
-    <div class="card mb-4">
+<!-- 筛选和全局操作 -->
+<div class="card mb-4">
         <div class="card-body">
             <div class="row align-items-end">
                 <div class="col-md-4">
@@ -57,113 +60,112 @@
         </div>
     </div>
 
-    <!-- 统计信息 -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card bg-light">
-                <div class="card-body text-center">
-                    <h5 class="card-title">货柜总数</h5>
-                    <h3>@Model.Count()</h3>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card bg-success bg-opacity-25">
-                <div class="card-body text-center">
-                    <h5 class="card-title">正常</h5>
-                    <h3>@Model.Count(c => c.Desc == "正常" || string.IsNullOrEmpty(c.Desc))</h3>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card bg-danger bg-opacity-25">
-                <div class="card-body text-center">
-                    <h5 class="card-title">异常</h5>
-                    <h3>@Model.Count(c => c.Desc == "异常")</h3>
-                </div>
-            </div>
+<!-- 统计信息 -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-4 col-md-6">
+        <div class="stat-card primary">
+            <div class="stat-icon"><i class="bi bi-inbox"></i></div>
+            <div class="stat-value">@Model.Count()</div>
+            <div class="stat-label">货柜总数</div>
         </div>
     </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="stat-card success">
+            <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+            <div class="stat-value">@Model.Count(c => c.Desc == "正常" || string.IsNullOrEmpty(c.Desc))</div>
+            <div class="stat-label">正常</div>
+        </div>
+    </div>
+    <div class="col-xl-4 col-md-6">
+        <div class="stat-card danger">
+            <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-value">@Model.Count(c => c.Desc == "异常")</div>
+            <div class="stat-label">异常</div>
+        </div>
+    </div>
+</div>
 
-    <!-- 货柜列表 -->
-    <div class="card">
-        <div class="card-body">
-            <table class="table table-striped table-hover">
-                <thead>
-                    <tr>
-                        <th>货柜名称</th>
-                        <th>货架组</th>
-                        <th>设备编码</th>
-                        <th>MAC地址</th>
-                        <th>IP地址</th>
-                        <th>状态</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var cabinet in Model)
-                    {
+<!-- 货柜列表 -->
+<div class="card">
+    <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
                         <tr>
-                            <td>
-                                <a href="@Url.Action("Details", new { id = cabinet.Id })">@cabinet.Name</a>
-                            </td>
-                            <td>@cabinet.CabinetGroup?.Name</td>
-                            <td>@cabinet.SdCode</td>
-                            <td><code>@cabinet.BroadcastMac</code></td>
-                            <td>@cabinet.SdIp</td>
-                            <td>
-                                @if (cabinet.Desc == "异常")
-                                {
-                                    <span class="badge bg-danger">异常</span>
-                                }
-                                else if (cabinet.Desc == "正在检测")
-                                {
-                                    <span class="badge bg-warning">检测中</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-success">正常</span>
-                                }
-                            </td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <form method="post" asp-action="SetBackLight" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="cabinetId" value="@cabinet.Id" />
-                                        <input type="hidden" name="lightOn" value="true" />
-                                        <button type="submit" class="btn btn-outline-warning" title="亮屏">
-                                            <i class="bi bi-lightbulb"></i>
-                                        </button>
-                                    </form>
-                                    <form method="post" asp-action="SetBackLight" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="cabinetId" value="@cabinet.Id" />
-                                        <input type="hidden" name="lightOn" value="false" />
-                                        <button type="submit" class="btn btn-outline-secondary" title="息屏">
-                                            <i class="bi bi-lightbulb-off"></i>
-                                        </button>
-                                    </form>
-                                    <form method="post" asp-action="ResendWeightBinding" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="cabinetId" value="@cabinet.Id" />
-                                        <button type="submit" class="btn btn-outline-info" title="重发货位信息">
-                                            <i class="bi bi-broadcast"></i>
-                                        </button>
-                                    </form>
-                                    <form method="post" asp-action="Reboot" class="d-inline"
-                                          onsubmit="return confirm('确定要重启此货柜吗？');">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="cabinetId" value="@cabinet.Id" />
-                                        <button type="submit" class="btn btn-outline-danger" title="重启">
-                                            <i class="bi bi-arrow-clockwise"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
+                            <th>货柜名称</th>
+                            <th>货架组</th>
+                            <th>设备编码</th>
+                            <th>MAC地址</th>
+                            <th>IP地址</th>
+                            <th>状态</th>
+                            <th>操作</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (var cabinet in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <a href="@Url.Action("Details", new { id = cabinet.Id })">@cabinet.Name</a>
+                                </td>
+                                <td>@cabinet.CabinetGroup?.Name</td>
+                                <td>@cabinet.SdCode</td>
+                                <td><code>@cabinet.BroadcastMac</code></td>
+                                <td>@cabinet.SdIp</td>
+                                <td>
+                                    @if (cabinet.Desc == "异常")
+                                    {
+                                        <span class="badge bg-danger">异常</span>
+                                    }
+                                    else if (cabinet.Desc == "正在检测")
+                                    {
+                                        <span class="badge bg-warning">检测中</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">正常</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <form method="post" asp-action="SetBackLight" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <input type="hidden" name="lightOn" value="true" />
+                                            <button type="submit" class="btn btn-outline-warning" title="亮屏">
+                                                <i class="bi bi-lightbulb"></i>
+                                            </button>
+                                        </form>
+                                        <form method="post" asp-action="SetBackLight" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <input type="hidden" name="lightOn" value="false" />
+                                            <button type="submit" class="btn btn-outline-secondary" title="息屏">
+                                                <i class="bi bi-lightbulb-off"></i>
+                                            </button>
+                                        </form>
+                                        <form method="post" asp-action="ResendWeightBinding" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <button type="submit" class="btn btn-outline-info" title="重发货位信息">
+                                                <i class="bi bi-broadcast"></i>
+                                            </button>
+                                        </form>
+                                        <form method="post" asp-action="Reboot" class="d-inline"
+                                              onsubmit="return confirm('确定要重启此货柜吗？');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <button type="submit" class="btn btn-outline-danger" title="重启">
+                                                <i class="bi bi-arrow-clockwise"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
             @if (!Model.Any())
             {
@@ -175,8 +177,4 @@
     </div>
 </div>
 
-<style>
-    .btn-group-sm .btn {
-        padding: 0.25rem 0.5rem;
-    }
-</style>
+

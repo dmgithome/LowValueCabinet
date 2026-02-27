@@ -7,6 +7,15 @@
     <div>
         <h1 class="page-title">货架组管理</h1>
         <p class="page-subtitle">管理科室级别的货架集合，绑定 SPD 仓库</p>
+        <p class="text-muted mb-0">
+            SPD 绑定将使用本机 IP：
+            <code>@(ViewBag.SpdBindLocalIp ?? "127.0.0.1")</code>
+            @if (ViewBag.IsSpdBindLocalIpConfigured != true)
+            {
+                <span class="badge bg-warning text-dark ms-2">未配置（将回退为 127.0.0.1）</span>
+            }
+            <a class="ms-2" href="/MqttSettings">去 MQTT 设置配置</a>
+        </p>
     </div>
     <a asp-action="Create" class="btn btn-primary">
         <i class="bi bi-plus-lg me-1"></i>新增货架组

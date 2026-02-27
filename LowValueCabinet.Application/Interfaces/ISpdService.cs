@@ -58,6 +58,25 @@ public interface ISpdService
     Task<Result<string>> SubmitApplyOrderAsync(ApplyOrder order, IEnumerable<ApplyItem> items);
 
     // ========================================
+    // 仓库绑定（SPD）
+    // ========================================
+
+    /// <summary>
+    /// 绑定 SPD 仓库
+    /// </summary>
+    Task<Result> BindRepositoryAsync(int rpId, string sdCode, string sdIp, int sdType, string rpName);
+
+    /// <summary>
+    /// 解绑 SPD 仓库
+    /// </summary>
+    Task<Result> UnbindRepositoryAsync(string sdCode);
+
+    /// <summary>
+    /// 强制解绑 SPD 仓库（不依赖本地绑定记录）
+    /// </summary>
+    Task<Result> ForceUnbindRepositoryAsync(int rpId);
+
+    // ========================================
     // 游标管理
     // ========================================
 

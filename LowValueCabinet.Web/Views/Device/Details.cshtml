@@ -5,16 +5,12 @@
     ViewData["Title"] = $"货柜详情 - {Model.Name}";
 }
 
-<div class="container-fluid">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="@Url.Action("Index")">设备控制</a></li>
-            <li class="breadcrumb-item active">@Model.Name</li>
-        </ol>
-    </nav>
+<div class="page-header">
+    <h1 class="page-title">货柜详情 - @Model.Name</h1>
+    <p class="page-subtitle">查看货柜信息、操作设备和管理货位</p>
+</div>
 
-
-    <div class="row">
+<div class="row">
         <!-- 货柜信息 -->
         <div class="col-md-4">
             <div class="card mb-4">
@@ -100,52 +96,54 @@
                     <h5 class="mb-0">货位列表 (@Model.Weights.Count 个)</h5>
                 </div>
                 <div class="card-body">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>货位名称</th>
-                                <th>传感器ID</th>
-                                <th>商品编码</th>
-                                <th>当前数量</th>
-                                <th>状态</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var weight in Model.Weights.OrderBy(w => w.Name))
-                            {
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
                                 <tr>
-                                    <td>@weight.Name</td>
-                                    <td><code>@weight.SensorId</code></td>
-                                    <td>@(weight.SubCode ?? "-")</td>
-                                    <td>@weight.Total</td>
-                                    <td>
-                                        @if (weight.Desc == "异常")
-                                        {
-                                            <span class="badge bg-danger">异常</span>
-                                        }
-                                        else if (weight.Desc == "正在检测")
-                                        {
-                                            <span class="badge bg-warning">检测中</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-success">正常</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <form method="post" asp-action="RebootWeight" class="d-inline"
-                                              onsubmit="return confirm('确定要重启此货位吗？');">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="cabinetId" value="@Model.Id" />
-                                            <input type="hidden" name="weightId" value="@weight.Id" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">重启</button>
-                                        </form>
-                                    </td>
+                                    <th>货位名称</th>
+                                    <th>传感器ID</th>
+                                    <th>商品编码</th>
+                                    <th>当前数量</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var weight in Model.Weights.OrderBy(w => w.Name))
+                                {
+                                    <tr>
+                                        <td>@weight.Name</td>
+                                        <td><code>@weight.SensorId</code></td>
+                                        <td>@(weight.SubCode ?? "-")</td>
+                                        <td>@weight.Total</td>
+                                        <td>
+                                            @if (weight.Desc == "异常")
+                                            {
+                                                <span class="badge bg-danger">异常</span>
+                                            }
+                                            else if (weight.Desc == "正在检测")
+                                            {
+                                                <span class="badge bg-warning">检测中</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">正常</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="RebootWeight" class="d-inline"
+                                                  onsubmit="return confirm('确定要重启此货位吗？');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                                <input type="hidden" name="weightId" value="@weight.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">重启</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
 
                     @if (!Model.Weights.Any())
                     {
@@ -157,4 +155,3 @@
             </div>
         </div>
     </div>
-</div>

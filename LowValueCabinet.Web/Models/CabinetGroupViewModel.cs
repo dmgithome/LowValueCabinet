@@ -14,4 +14,14 @@ public class CabinetGroupEditViewModel
     /// SPD 仓库下拉列表
     /// </summary>
     public List<SelectListItem> RepositoryList { get; set; } = new();
+
+    /// <summary>
+    /// 用于 SPD 绑定的本机 IP（来自 MQTT 设置 LocalHostIp；若未配置则会回退为 127.0.0.1）。
+    /// </summary>
+    public string SpdBindLocalIp { get; set; } = "127.0.0.1";
+
+    /// <summary>
+    /// 是否已显式配置本机 IP（LocalHostIp）。
+    /// </summary>
+    public bool IsSpdBindLocalIpConfigured { get; set; }
 }

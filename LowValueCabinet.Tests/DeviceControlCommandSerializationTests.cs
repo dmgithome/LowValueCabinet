@@ -11,6 +11,46 @@ namespace LowValueCabinet.Tests;
 
 public class DeviceControlCommandSerializationTests
 {
+    [Fact]
+    public async Task BroadcastDiscoverCabinetsAsync_OnlyPublishesMeshBroadcast()
+    {
+        using var context = CreateDbContext();
+        var mqttService = new FakeMqttService();
+
+        var service = CreateService(context, mqttService);
+
+        var result = await service.BroadcastDiscoverCabinetsAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(mqttService.PublishedMessages);
+
+        var message = mqttService.PublishedMessages[0];
+        Assert.Equal("meshMsg/to/broadcast", message.Topic);
+
+        using var doc = JsonDocument.Parse(message.Payload);
+        var root = doc.RootElement;
+        Assert.Equal("getCabinetInfo", root.GetProperty("msgType").GetString());
+        Assert.Equal("broadcast", root.GetProperty("cabinetMac").GetString());
+    }
+
+    [Fact]
+    public async Task BroadcastDiscoverCabinetsCompatAsync_OnlyPublishesTopCommand()
+    {
+        using var context = CreateDbContext();
+        var mqttService = new FakeMqttService();
+
+        var service = CreateService(context, mqttService);
+
+        var result = await service.BroadcastDiscoverCabinetsCompatAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(mqttService.PublishedMessages);
+
+        var message = mqttService.PublishedMessages[0];
+        Assert.Equal("topCommand", message.Topic);
+        Assert.Equal("{'command':'getCabinetInfo'}", message.Payload);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

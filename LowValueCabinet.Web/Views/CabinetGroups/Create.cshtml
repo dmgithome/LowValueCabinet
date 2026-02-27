@@ -51,6 +51,23 @@
                 </div>
             </div>
 
+            <div class="alert alert-light border">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>SPD 绑定将使用本机 IP：</strong>
+                        <code>@Model.SpdBindLocalIp</code>
+                        @if (!Model.IsSpdBindLocalIpConfigured)
+                        {
+                            <span class="badge bg-warning text-dark ms-2">未配置（将回退为 127.0.0.1）</span>
+                        }
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary" href="/MqttSettings">去配置</a>
+                </div>
+                <div class="small text-muted mt-2">
+                    说明：该 IP 来自“MQTT 设置”的本机 IP（LocalHostIp）。SPD 绑定请求的 <code>sdCode</code> 将使用所选仓库的 <code>rpId</code>（与耗材屋逻辑一致）。
+                </div>
+            </div>
+
             <div class="mb-3 form-check">
                 <input asp-for="CabinetGroup.IsActive" class="form-check-input" checked />
                 <label asp-for="CabinetGroup.IsActive" class="form-check-label">启用</label>

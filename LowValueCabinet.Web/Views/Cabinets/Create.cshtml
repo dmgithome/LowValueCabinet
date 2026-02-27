@@ -81,13 +81,13 @@
     <!-- 右侧：设备发现 -->
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <span><i class="bi bi-broadcast me-2"></i>设备发现</span>
-                <div class="btn-group btn-group-sm">
+                <div class="btn-group btn-group-sm device-discovery-actions">
                     <button type="button" class="btn btn-primary" onclick="discoverDevices('mesh')" id="discoverMeshBtn">
                         <i class="bi bi-wifi me-1"></i>Mesh发现
                     </button>
-                    <button type="button" class="btn btn-outline-primary" onclick="discoverDevices('compat')" id="discoverCompatBtn" title="同时发送 TopCommand + Mesh">
+                    <button type="button" class="btn btn-outline-primary" onclick="discoverDevices('compat')" id="discoverCompatBtn" title="只发送 TopCommand">
                         <i class="bi bi-shield-check me-1"></i>兼容发现
                     </button>
                     <button type="button" class="btn btn-outline-secondary" onclick="refreshDeviceList()">
@@ -145,7 +145,7 @@
 
         <div class="alert alert-info mt-3">
             <i class="bi bi-info-circle me-2"></i>
-            <strong>提示：</strong>Mesh发现只发送 Mesh 广播命令；兼容发现会同时发送 TopCommand + Mesh，老设备更容易返回 IP。
+            <strong>提示：</strong>Mesh发现只发送 Mesh 广播命令；兼容发现只发送 TopCommand（两者完全区分）。
         </div>
     </div>
 </div>

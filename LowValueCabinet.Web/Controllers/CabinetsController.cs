@@ -141,13 +141,13 @@ public class CabinetsController : Controller
     }
 
     /// <summary>
-    /// 兼容模式发现设备（TopCommand + Mesh）
+    /// 兼容模式发现设备（仅 TopCommand）
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> DiscoverDevicesCompat()
     {
         var result = await _deviceControlService.BroadcastDiscoverCabinetsCompatAsync();
-        return Json(new { success = result.IsSuccess, message = result.IsSuccess ? "兼容发现命令已发送（Top + Mesh），请等待设备响应" : result.ErrorMessage });
+        return Json(new { success = result.IsSuccess, message = result.IsSuccess ? "兼容发现命令已发送（TopCommand），请等待设备响应" : result.ErrorMessage });
     }
 
     /// <summary>

@@ -20,8 +20,9 @@ public interface IDeviceControlService
     Task<Result> BroadcastDiscoverCabinetsAsync();
 
     /// <summary>
-    /// 兼容发现在线货柜（TopCommand + Mesh 广播）
-    /// 用于老固件/混合现场，提高发现成功率与 IP 回填概率
+    /// 兼容发现在线货柜（仅 TopCommand）
+    /// 用于老固件/混合现场，提高发现成功率与 IP 回填概率。
+    /// 注意：该接口不应发送 Mesh 广播，避免与 Mesh 发现混淆。
     /// </summary>
     Task<Result> BroadcastDiscoverCabinetsCompatAsync();
 

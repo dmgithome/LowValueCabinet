@@ -125,70 +125,72 @@
                     <h5 class="mb-0">申领明细 (@Model.Items.Count 项)</h5>
                 </div>
                 <div class="card-body">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>商品编码</th>
-                                <th>商品名称</th>
-                                <th>申领数量</th>
-                                <th>申领状态</th>
-                                <th>补货状态</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in Model.Items)
-                            {
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
                                 <tr>
-                                    <td>@item.SubCode</td>
-                                    <td>@item.GoodsName</td>
-                                    <td>@item.Quantity</td>
-                                    <td>
-                                        @switch (item.ApplyState)
-                                        {
-                                            case ApplyItemState.NotApplied:
-                                                <span class="badge bg-secondary">未申领</span>
-                                                break;
-                                            case ApplyItemState.Applied:
-                                                <span class="badge bg-info">已申领</span>
-                                                break;
-                                            case ApplyItemState.Completed:
-                                                <span class="badge bg-success">已完成</span>
-                                                break;
-                                            case ApplyItemState.Failed:
-                                                <span class="badge bg-danger">失败</span>
-                                                break;
-                                        }
-                                    </td>
-                                    <td>
-                                        @switch (item.AlarmState)
-                                        {
-                                            case AlarmStateEnum.Shortage:
-                                                <span class="badge bg-warning">缺货中</span>
-                                                break;
-                                            case AlarmStateEnum.Replenished:
-                                                <span class="badge bg-success">已补货</span>
-                                                break;
-                                            case AlarmStateEnum.Invalid:
-                                                <span class="badge bg-secondary">无效</span>
-                                                break;
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (item.AlarmState == AlarmStateEnum.Shortage && item.ApplyState == ApplyItemState.Applied)
-                                        {
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-success js-mark-item-action"
-                                                    data-order-id="@Model.Id"
-                                                    data-item-id="@item.Id">
-                                                标记已补货
-                                            </button>
-                                        }
-                                    </td>
+                                    <th>商品编码</th>
+                                    <th>商品名称</th>
+                                    <th>申领数量</th>
+                                    <th>申领状态</th>
+                                    <th>补货状态</th>
+                                    <th>操作</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.Items)
+                                {
+                                    <tr>
+                                        <td>@item.SubCode</td>
+                                        <td>@item.GoodsName</td>
+                                        <td>@item.Quantity</td>
+                                        <td>
+                                            @switch (item.ApplyState)
+                                            {
+                                                case ApplyItemState.NotApplied:
+                                                    <span class="badge bg-secondary">未申领</span>
+                                                    break;
+                                                case ApplyItemState.Applied:
+                                                    <span class="badge bg-info">已申领</span>
+                                                    break;
+                                                case ApplyItemState.Completed:
+                                                    <span class="badge bg-success">已完成</span>
+                                                    break;
+                                                case ApplyItemState.Failed:
+                                                    <span class="badge bg-danger">失败</span>
+                                                    break;
+                                            }
+                                        </td>
+                                        <td>
+                                            @switch (item.AlarmState)
+                                            {
+                                                case AlarmStateEnum.Shortage:
+                                                    <span class="badge bg-warning">缺货中</span>
+                                                    break;
+                                                case AlarmStateEnum.Replenished:
+                                                    <span class="badge bg-success">已补货</span>
+                                                    break;
+                                                case AlarmStateEnum.Invalid:
+                                                    <span class="badge bg-secondary">无效</span>
+                                                    break;
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (item.AlarmState == AlarmStateEnum.Shortage && item.ApplyState == ApplyItemState.Applied)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-success js-mark-item-action"
+                                                        data-order-id="@Model.Id"
+                                                        data-item-id="@item.Id">
+                                                    标记已补货
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
 
                     @if (!Model.Items.Any())
                     {

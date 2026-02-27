@@ -7,82 +7,84 @@
         <small class="text-muted ms-2">等待补货和已补货的监控项</small>
     </div>
     <div class="card-body">
-        <table class="table table-striped table-hover">
-            <thead>
-                <tr>
-                    <th>货架组</th>
-                    <th>商品编码</th>
-                    <th>当前库存</th>
-                    <th>状态</th>
-                    <th>申领时间</th>
-                    <th>补货时间</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model.OrderByDescending(m => m.LastApplyAt ?? m.LastStateChangedAt))
-                {
-                    var rowClass = item.LifecycleState switch
-                    {
-                        LifecycleState.WaitingReplenish => "table-info",
-                        LifecycleState.Replenished => "table-success",
-                        _ => ""
-                    };
-                    <tr class="@rowClass">
-                        <td>@item.CabinetGroupId</td>
-                        <td><code>@item.SubCode</code></td>
-                        <td>@item.CurrentTotal</td>
-                        <td>
-                            @switch (item.LifecycleState)
-                            {
-                                case LifecycleState.WaitingReplenish:
-                                    <span class="badge bg-info">等待补货</span>
-                                    break;
-                                case LifecycleState.Replenished:
-                                    <span class="badge bg-success">已补货</span>
-                                    break;
-                                default:
-                                    <span class="badge bg-secondary">@item.LifecycleState</span>
-                                    break;
-                            }
-                        </td>
-                        <td>
-                            @if (item.LastApplyAt.HasValue)
-                            {
-                                @item.LastApplyAt.Value.ToString("MM-dd HH:mm")
-                            }
-                            else
-                            {
-                                <span class="text-muted">-</span>
-                            }
-                        </td>
-                        <td>
-                            @if (item.LastReplenishedAt.HasValue)
-                            {
-                                @item.LastReplenishedAt.Value.ToString("MM-dd HH:mm")
-                            }
-                            else
-                            {
-                                <span class="text-muted">等待中...</span>
-                            }
-                        </td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-outline-primary">详情</a>
-                                @if (item.LifecycleState == LifecycleState.Replenished)
-                                {
-                                    <form asp-action="CloseCycle" method="post" class="d-inline">
-                                        <input type="hidden" name="cabinetGroupId" value="@item.CabinetGroupId" />
-                                        <input type="hidden" name="subCode" value="@item.SubCode" />
-                                        <button type="submit" class="btn btn-outline-success" title="关闭本轮补货周期">关闭周期</button>
-                                    </form>
-                                }
-                            </div>
-                        </td>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>货架组</th>
+                        <th>商品编码</th>
+                        <th>当前库存</th>
+                        <th>状态</th>
+                        <th>申领时间</th>
+                        <th>补货时间</th>
+                        <th>操作</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.OrderByDescending(m => m.LastApplyAt ?? m.LastStateChangedAt))
+                    {
+                        var rowClass = item.LifecycleState switch
+                        {
+                            LifecycleState.WaitingReplenish => "table-info",
+                            LifecycleState.Replenished => "table-success",
+                            _ => ""
+                        };
+                        <tr class="@rowClass">
+                            <td>@item.CabinetGroupId</td>
+                            <td><code>@item.SubCode</code></td>
+                            <td>@item.CurrentTotal</td>
+                            <td>
+                                @switch (item.LifecycleState)
+                                {
+                                    case LifecycleState.WaitingReplenish:
+                                        <span class="badge bg-info">等待补货</span>
+                                        break;
+                                    case LifecycleState.Replenished:
+                                        <span class="badge bg-success">已补货</span>
+                                        break;
+                                    default:
+                                        <span class="badge bg-secondary">@item.LifecycleState</span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @if (item.LastApplyAt.HasValue)
+                                {
+                                    @item.LastApplyAt.Value.ToString("MM-dd HH:mm")
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.LastReplenishedAt.HasValue)
+                                {
+                                    @item.LastReplenishedAt.Value.ToString("MM-dd HH:mm")
+                                }
+                                else
+                                {
+                                    <span class="text-muted">等待中...</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-outline-primary">详情</a>
+                                    @if (item.LifecycleState == LifecycleState.Replenished)
+                                    {
+                                        <form asp-action="CloseCycle" method="post" class="d-inline">
+                                            <input type="hidden" name="cabinetGroupId" value="@item.CabinetGroupId" />
+                                            <input type="hidden" name="subCode" value="@item.SubCode" />
+                                            <button type="submit" class="btn btn-outline-success" title="关闭本轮补货周期">关闭周期</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
 
         @if (!Model.Any())
         {

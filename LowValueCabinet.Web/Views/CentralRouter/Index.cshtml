@@ -7,16 +7,18 @@
     var heartbeatStaleSeconds = Math.Max(Model.HeartbeatTimeoutSeconds, 10);
 }
 
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0">中央路由看板（只读）</h2>
-        <div class="text-muted small">
-            @if (!string.IsNullOrWhiteSpace(Model.ApiBaseUrl))
-            {
-                <span>API: @Model.ApiBaseUrl</span>
-            }
-        </div>
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="page-title">中央路由看板</h1>
+        <p class="page-subtitle">只读视图，查看各主机、货柜和货位的路由状态</p>
     </div>
+    <div class="text-muted small">
+        @if (!string.IsNullOrWhiteSpace(Model.ApiBaseUrl))
+        {
+            <span>API: @Model.ApiBaseUrl</span>
+        }
+    </div>
+</div>
 
     @if (!string.IsNullOrWhiteSpace(Model.Error))
     {
@@ -196,4 +198,3 @@
             </div>
         </div>
     </div>
-</div>

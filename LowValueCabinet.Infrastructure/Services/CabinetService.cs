@@ -17,18 +17,29 @@ public class CabinetService : ICabinetService
     private readonly ILogger<CabinetService> _logger;
     private readonly IMonitoringPoolService _monitoringPoolService;
     private readonly IDeviceControlService _deviceControlService;
+    private readonly ISpdService _spdService;
 
     public CabinetService(
         AppDbContext context,
         ILogger<CabinetService> logger,
         IMonitoringPoolService monitoringPoolService,
-        IDeviceControlService deviceControlService)
+        IDeviceControlService deviceControlService,
+        ISpdService spdService)
     {
         _context = context;
         _logger = logger;
         _monitoringPoolService = monitoringPoolService;
         _deviceControlService = deviceControlService;
+        _spdService = spdService;
     }
+
+    private async Task<string> ResolveSdIpAsync()
+    {
+        var settings = await _context.MqttSettings.AsNoTracking().FirstOrDefaultAsync();
+        return string.IsNullOrWhiteSpace(settings?.LocalHostIp) ? "127.0.0.1" : settings!.LocalHostIp!;
+    }
+
+    private const int SpdDeviceTypeLowValueCabinet = 2;
 
     // ========================================
     // 货架组管理
@@ -60,6 +71,25 @@ public class CabinetService : ICabinetService
         group.CreatedAt = DateTime.Now;
         group.UpdatedAt = DateTime.Now;
 
+        // 与耗材屋(hcw)逻辑一致：如果创建时就选择了仓库，则先在 SPD 侧完成绑定。
+        // 失败则直接返回失败，不落本地绑定信息，避免“本地显示已绑定但 SPD 未绑定”。
+        if (group.RpId > 0)
+        {
+            var sdIp = await ResolveSdIpAsync();
+            var rpName = group.BindRepName ?? string.Empty;
+            var bindResult = await _spdService.BindRepositoryAsync(
+                group.RpId,
+                sdCode: group.RpId.ToString(),
+                sdIp: sdIp,
+                sdType: SpdDeviceTypeLowValueCabinet,
+                rpName: rpName);
+
+            if (!bindResult.IsSuccess)
+            {
+                return Result.Failure<CabinetGroup>($"绑定仓库失败: {bindResult.ErrorMessage}");
+            }
+        }
+
         _context.CabinetGroups.Add(group);
         await _context.SaveChangesAsync();
 
@@ -72,6 +102,42 @@ public class CabinetService : ICabinetService
         var existing = await _context.CabinetGroups.FindAsync(group.Id);
         if (existing == null)
             return Result.Failure("货架组不存在");
+
+        // 与耗材屋(hcw)逻辑一致：
+        // - RpId 发生变更时：先解绑旧仓库（成功后立刻清空本地绑定并落库），再绑定新仓库
+        // - 如果绑定新仓库失败：整体返回失败，但本地会保持“已解绑”的状态（与 SPD 一致）
+        if (existing.RpId != group.RpId)
+        {
+            var oldRpId = existing.RpId;
+            var newRpId = group.RpId;
+
+            if (oldRpId > 0)
+            {
+                var unbindResult = await _spdService.UnbindRepositoryAsync(oldRpId.ToString());
+                if (!unbindResult.IsSuccess)
+                    return Result.Failure($"解绑仓库失败: {unbindResult.ErrorMessage}");
+
+                existing.RpId = 0;
+                existing.BindRepName = null;
+                existing.UpdatedAt = DateTime.Now;
+                await _context.SaveChangesAsync();
+            }
+
+            if (newRpId > 0)
+            {
+                var sdIp = await ResolveSdIpAsync();
+                var rpName = group.BindRepName ?? string.Empty;
+                var bindResult = await _spdService.BindRepositoryAsync(
+                    newRpId,
+                    sdCode: newRpId.ToString(),
+                    sdIp: sdIp,
+                    sdType: SpdDeviceTypeLowValueCabinet,
+                    rpName: rpName);
+
+                if (!bindResult.IsSuccess)
+                    return Result.Failure($"绑定仓库失败: {bindResult.ErrorMessage}");
+            }
+        }
 
         existing.Name = group.Name;
         existing.Code = group.Code;
@@ -101,6 +167,19 @@ public class CabinetService : ICabinetService
 
         if (group.Cabinets.Any())
             return Result.Failure("货架组下存在货柜，无法删除");
+
+        // 与耗材屋(hcw)逻辑一致：删除前尝试解绑（失败不阻塞删除）
+        if (group.RpId > 0)
+        {
+            try
+            {
+                await _spdService.UnbindRepositoryAsync(group.RpId.ToString());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "删除货架组前解绑 SPD 仓库异常: CabinetGroupId={Id}, RpId={RpId}", group.Id, group.RpId);
+            }
+        }
 
         _context.CabinetGroups.Remove(group);
         await _context.SaveChangesAsync();

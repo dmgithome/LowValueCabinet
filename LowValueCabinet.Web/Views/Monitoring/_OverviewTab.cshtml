@@ -32,37 +32,33 @@
 </div>
 
 <!-- 概览统计卡片 -->
-<div class="row mb-4">
-    <div class="col-md-3">
-        <div class="card text-white bg-success">
-            <div class="card-body">
-                <h5 class="card-title">正常</h5>
-                <h2 class="mb-0">@Model.NormalCount</h2>
-            </div>
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card success">
+            <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+            <div class="stat-value">@Model.NormalCount</div>
+            <div class="stat-label">正常</div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card text-dark bg-warning">
-            <div class="card-body">
-                <h5 class="card-title">预警</h5>
-                <h2 class="mb-0">@Model.WarningCount</h2>
-            </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card warning">
+            <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-value">@Model.WarningCount</div>
+            <div class="stat-label">预警</div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card text-white bg-danger">
-            <div class="card-body">
-                <h5 class="card-title">严重缺货</h5>
-                <h2 class="mb-0">@Model.SevereShortageCount</h2>
-            </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card danger">
+            <div class="stat-icon"><i class="bi bi-x-circle"></i></div>
+            <div class="stat-value">@Model.SevereShortageCount</div>
+            <div class="stat-label">严重缺货</div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card text-white bg-primary">
-            <div class="card-body">
-                <h5 class="card-title">监控总数</h5>
-                <h2 class="mb-0">@Model.AllItems.Count()</h2>
-            </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card primary">
+            <div class="stat-icon"><i class="bi bi-activity"></i></div>
+            <div class="stat-value">@Model.AllItems.Count()</div>
+            <div class="stat-label">监控总数</div>
         </div>
     </div>
 </div>
@@ -73,67 +69,69 @@
         <strong>监控项列表</strong>
     </div>
     <div class="card-body">
-        <table class="table table-striped table-hover">
-            <thead>
-                <tr>
-                    <th>货架组</th>
-                    <th>商品编码</th>
-                    <th>当前库存</th>
-                    <th>状态</th>
-                    <th>严重程度</th>
-                    <th>最后变更</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model.AllItems)
-                {
-                    <tr class="@(item.Severity == Severity.SevereShortage ? "table-danger" : item.Severity == Severity.Warning ? "table-warning" : "")">
-                        <td>@item.CabinetGroupId</td>
-                        <td><code>@item.SubCode</code></td>
-                        <td>@item.CurrentTotal</td>
-                        <td>
-                            @switch (item.LifecycleState)
-                            {
-                                case LifecycleState.Normal:
-                                    <span class="badge bg-success">正常</span>
-                                    break;
-                                case LifecycleState.WarningPendingApply:
-                                    <span class="badge bg-warning text-dark">预警待申领</span>
-                                    break;
-                                case LifecycleState.WaitingReplenish:
-                                    <span class="badge bg-info">等待补货</span>
-                                    break;
-                                case LifecycleState.Replenished:
-                                    <span class="badge bg-primary">已补货</span>
-                                    break;
-                                case LifecycleState.ApplyFailed:
-                                    <span class="badge bg-danger">申领失败</span>
-                                    break;
-                            }
-                        </td>
-                        <td>
-                            @switch (item.Severity)
-                            {
-                                case Severity.Normal:
-                                    <span class="badge bg-success">正常</span>
-                                    break;
-                                case Severity.Warning:
-                                    <span class="badge bg-warning text-dark">预警</span>
-                                    break;
-                                case Severity.SevereShortage:
-                                    <span class="badge bg-danger">严重缺货</span>
-                                    break;
-                            }
-                        </td>
-                        <td>@item.LastStateChangedAt.ToString("MM-dd HH:mm")</td>
-                        <td>
-                            <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-sm btn-outline-primary">详情</a>
-                        </td>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>货架组</th>
+                        <th>商品编码</th>
+                        <th>当前库存</th>
+                        <th>状态</th>
+                        <th>严重程度</th>
+                        <th>最后变更</th>
+                        <th>操作</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.AllItems)
+                    {
+                        <tr class="@(item.Severity == Severity.SevereShortage ? "table-danger" : item.Severity == Severity.Warning ? "table-warning" : "")">
+                            <td>@item.CabinetGroupId</td>
+                            <td><code>@item.SubCode</code></td>
+                            <td>@item.CurrentTotal</td>
+                            <td>
+                                @switch (item.LifecycleState)
+                                {
+                                    case LifecycleState.Normal:
+                                        <span class="badge bg-success">正常</span>
+                                        break;
+                                    case LifecycleState.WarningPendingApply:
+                                        <span class="badge bg-warning text-dark">预警待申领</span>
+                                        break;
+                                    case LifecycleState.WaitingReplenish:
+                                        <span class="badge bg-info">等待补货</span>
+                                        break;
+                                    case LifecycleState.Replenished:
+                                        <span class="badge bg-primary">已补货</span>
+                                        break;
+                                    case LifecycleState.ApplyFailed:
+                                        <span class="badge bg-danger">申领失败</span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @switch (item.Severity)
+                                {
+                                    case Severity.Normal:
+                                        <span class="badge bg-success">正常</span>
+                                        break;
+                                    case Severity.Warning:
+                                        <span class="badge bg-warning text-dark">预警</span>
+                                        break;
+                                    case Severity.SevereShortage:
+                                        <span class="badge bg-danger">严重缺货</span>
+                                        break;
+                                }
+                            </td>
+                            <td>@item.LastStateChangedAt.ToString("MM-dd HH:mm")</td>
+                            <td>
+                                <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-sm btn-outline-primary">详情</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
 
         @if (!Model.AllItems.Any())
         {
