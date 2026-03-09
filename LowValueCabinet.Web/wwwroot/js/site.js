@@ -1,31 +1,16 @@
 (function () {
-    const debugStorageKey = "lvc_debug_mode";
     const lastFormStorageKey = "lvc_debug_last_form_submit";
-    const url = new URL(window.location.href);
-    const debugParam = url.searchParams.get("debug");
-    const isDebugPanelEnabledBySystem = document.body?.dataset?.debugPanelEnabled === "true";
+    let isDebugPanelEnabledBySystem = document.body?.dataset?.debugPanelEnabled === "true";
 
     // 系统级总开关关闭时，前端调试面板强制失效。
     if (!isDebugPanelEnabledBySystem) {
-        localStorage.removeItem(debugStorageKey);
         sessionStorage.removeItem(lastFormStorageKey);
-        return;
-    }
-
-    if (debugParam === "1") {
-        localStorage.setItem(debugStorageKey, "1");
-    } else if (debugParam === "0") {
-        localStorage.removeItem(debugStorageKey);
-    }
-
-    const isDebugMode = localStorage.getItem(debugStorageKey) === "1";
-    if (!isDebugMode) {
-        return;
     }
 
     const maxRows = 120;
     const rowStore = [];
     let onlyProblemMode = false;
+    let panelInitialized = false;
 
     const panel = document.createElement("div");
     panel.id = "lvc-debug-panel";
@@ -52,7 +37,7 @@
     header.style.borderBottom = "1px solid #1f2937";
 
     const title = document.createElement("div");
-    title.textContent = "请求调试窗口 (debug=1)";
+    title.textContent = "请求调试窗口（系统开关）";
     title.style.fontWeight = "700";
     title.style.color = "#93c5fd";
 
@@ -87,7 +72,7 @@
     hint.style.padding = "6px 10px";
     hint.style.borderBottom = "1px solid #1f2937";
     hint.style.color = "#cbd5e1";
-    hint.textContent = "显示 FORM/FETCH/XHR 请求，按“仅问题”可只看失败请求。关闭: URL 加 ?debug=0";
+    hint.textContent = "显示 FORM/FETCH/XHR 请求，按“仅问题”可只看失败请求。关闭：配置中心 -> 系统配置 -> 请求调试窗口开关。";
 
     const body = document.createElement("div");
     body.style.padding = "8px";
@@ -158,6 +143,10 @@
     }
 
     function appendRow(level, summary, detail, options) {
+        if (!isDebugPanelEnabledBySystem) {
+            return;
+        }
+
         const time = new Date().toLocaleTimeString("zh-CN", { hour12: false });
         const theme = getLevelTheme(level);
         const row = document.createElement("div");
@@ -240,10 +229,20 @@
     });
 
     function initPanel() {
+        if (!isDebugPanelEnabledBySystem) {
+            return;
+        }
+
         if (!document.body.contains(panel)) {
             document.body.appendChild(panel);
         }
 
+        panel.style.display = "block";
+        if (panelInitialized) {
+            return;
+        }
+
+        panelInitialized = true;
         appendRow("PAGE", `页面: ${window.location.pathname}${window.location.search}`, "调试模式已开启");
 
         const previousFormSubmit = sessionStorage.getItem(lastFormStorageKey);
@@ -258,6 +257,28 @@
     } else {
         initPanel();
     }
+
+    window.addEventListener("lvc-debug-panel-system-toggle", function (event) {
+        const enabled = event?.detail?.enabled === true;
+        isDebugPanelEnabledBySystem = enabled;
+
+        if (document.body) {
+            document.body.dataset.debugPanelEnabled = enabled ? "true" : "false";
+        }
+
+        if (!enabled) {
+            sessionStorage.removeItem(lastFormStorageKey);
+            panelInitialized = false;
+            rowStore.length = 0;
+            body.innerHTML = "";
+            if (document.body.contains(panel)) {
+                panel.remove();
+            }
+            return;
+        }
+
+        initPanel();
+    });
 
     function summarizeFormData(formData) {
         const items = [];
@@ -287,6 +308,10 @@
         "submit",
         function (event) {
             if (!(event.target instanceof HTMLFormElement)) {
+                return;
+            }
+
+            if (!isDebugPanelEnabledBySystem) {
                 return;
             }
 

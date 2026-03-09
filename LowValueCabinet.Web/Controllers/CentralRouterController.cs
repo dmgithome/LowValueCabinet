@@ -58,33 +58,69 @@ public class CentralRouterController : Controller
 
         var cancellationToken = HttpContext.RequestAborted;
         var client = _httpClientFactory.CreateClient();
-        client.Timeout = TimeSpan.FromSeconds(10);
+        client.Timeout = TimeSpan.FromSeconds(6);
 
-        try
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        linkedCts.CancelAfter(TimeSpan.FromSeconds(3));
+        var queryToken = linkedCts.Token;
+
+        var hostsTask = QueryRouteAsync<HostRouteDto>(client, apiBase, "/api/routes/hosts", "主机", queryToken);
+        var cabinetsTask = QueryRouteAsync<CabinetRouteDto>(client, apiBase, "/api/routes/cabinets", "货柜", queryToken);
+        var sensorsTask = QueryRouteAsync<SensorRouteDto>(client, apiBase, "/api/routes/sensors", "货位", queryToken);
+
+        await Task.WhenAll(hostsTask, cabinetsTask, sensorsTask);
+
+        var hostsResult = await hostsTask;
+        var cabinetsResult = await cabinetsTask;
+        var sensorsResult = await sensorsTask;
+
+        vm.Hosts = hostsResult.Data;
+        vm.Cabinets = cabinetsResult.Data;
+        vm.Sensors = sensorsResult.Data;
+
+        var warnings = new List<string>();
+        if (!string.IsNullOrWhiteSpace(hostsResult.Error))
+            warnings.Add(hostsResult.Error);
+        if (!string.IsNullOrWhiteSpace(cabinetsResult.Error))
+            warnings.Add(cabinetsResult.Error);
+        if (!string.IsNullOrWhiteSpace(sensorsResult.Error))
+            warnings.Add(sensorsResult.Error);
+
+        if (warnings.Count > 0)
         {
-            vm.Hosts = await client.GetFromJsonAsync<List<HostRouteDto>>(
-                           new Uri(apiBase, "/api/routes/hosts"),
-                           JsonOptions,
-                           cancellationToken)
-                       ?? new List<HostRouteDto>();
-
-            vm.Cabinets = await client.GetFromJsonAsync<List<CabinetRouteDto>>(
-                              new Uri(apiBase, "/api/routes/cabinets"),
-                              JsonOptions,
-                              cancellationToken)
-                          ?? new List<CabinetRouteDto>();
-
-            vm.Sensors = await client.GetFromJsonAsync<List<SensorRouteDto>>(
-                             new Uri(apiBase, "/api/routes/sensors"),
-                             JsonOptions,
-                             cancellationToken)
-                         ?? new List<SensorRouteDto>();
-        }
-        catch (Exception ex)
-        {
-            vm.Error = $"读取中央路由数据失败：{ex.Message}";
+            var warningText = $"部分数据加载失败：{string.Join("；", warnings)}";
+            vm.Notice = string.IsNullOrWhiteSpace(vm.Notice)
+                ? warningText
+                : $"{vm.Notice} {warningText}";
         }
 
         return View(vm);
+    }
+
+    private static async Task<(List<T> Data, string? Error)> QueryRouteAsync<T>(
+        HttpClient client,
+        Uri apiBase,
+        string path,
+        string displayName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var data = await client.GetFromJsonAsync<List<T>>(
+                           new Uri(apiBase, path),
+                           JsonOptions,
+                           cancellationToken)
+                       ?? new List<T>();
+
+            return (data, null);
+        }
+        catch (OperationCanceledException)
+        {
+            return (new List<T>(), $"{displayName}接口超时");
+        }
+        catch (Exception ex)
+        {
+            return (new List<T>(), $"{displayName}接口异常：{ex.Message}");
+        }
     }
 }

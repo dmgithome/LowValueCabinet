@@ -6,8 +6,11 @@
     var logs = ViewBag.Logs as IEnumerable<LowValueCabinet.Domain.Entities.Monitoring.MonitoringStateLog>;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4>监控详情</h4>
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h1 class="page-title">监控详情</h1>
+        <p class="page-subtitle">查看预警生命周期、策略阈值及状态变更记录。</p>
+    </div>
     <a asp-action="Index" class="btn btn-outline-secondary">返回列表</a>
 </div>
 

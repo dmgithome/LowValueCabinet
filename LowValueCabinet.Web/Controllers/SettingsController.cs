@@ -276,6 +276,37 @@ public class SettingsController : Controller
                 || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(v, "1", StringComparison.OrdinalIgnoreCase));
 
+        await UpsertDebugPanelConfigAsync(enabled);
+        TempData["Success"] = enabled
+            ? "已开启请求调试窗口（全局生效）"
+            : "已关闭请求调试窗口（全局禁用）";
+
+        return Redirect($"{Url.Action(nameof(Index))}#system");
+    }
+
+    /// <summary>
+    /// 保存前端调试窗口开关（Ajax）。
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveDebugPanelAjax(bool enabled)
+    {
+        var config = await UpsertDebugPanelConfigAsync(enabled);
+        var message = enabled
+            ? "已开启请求调试窗口（全局生效）"
+            : "已关闭请求调试窗口（全局禁用）";
+
+        return Json(new
+        {
+            success = true,
+            enabled,
+            updatedAt = config.UpdatedAt.ToString("yyyy-MM-dd HH:mm"),
+            message
+        });
+    }
+
+    private async Task<SystemConfig> UpsertDebugPanelConfigAsync(bool enabled)
+    {
         var config = await _context.SystemConfigs
             .FirstOrDefaultAsync(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled);
 
@@ -288,15 +319,11 @@ public class SettingsController : Controller
         config.BoolValue = enabled;
         config.StringValue = null;
         config.NumberValue = null;
-        config.Description = "是否允许前端开启请求调试窗口（debug=1）";
+        config.Description = "是否开启前端请求调试窗口（全局开关）";
         config.UpdatedAt = DateTime.Now;
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = enabled
-            ? "已启用请求调试窗口（允许使用 debug=1）"
-            : "已关闭请求调试窗口（强制不显示）";
-
-        return Redirect($"{Url.Action(nameof(Index))}#system");
+        return config;
     }
 
     #endregion

@@ -235,26 +235,29 @@
                     <div class="card bg-light mb-4">
                         <div class="card-body">
                             <h6 class="card-subtitle mb-3 text-muted">请求调试窗口开关</h6>
-                            <form method="post" asp-action="SaveDebugPanel" class="d-flex flex-column gap-3">
+                            <form id="debugPanelForm" method="post" asp-action="SaveDebugPanel" class="d-flex flex-column gap-3">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="enabled" value="false" />
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" id="debugPanelEnabled"
                                            name="enabled" value="true" checked="@Model.UiDebugPanelEnabled" />
                                     <label class="form-check-label" for="debugPanelEnabled">
-                                        允许前端开启请求调试窗口（debug=1）
+                                        开启请求调试窗口（全局开关）
                                     </label>
                                 </div>
                                 <small class="text-muted">
-                                    关闭后，页面右下角调试窗口将被系统级禁用，浏览器里已有的调试标记也会自动失效。
+                                    切换后自动保存。开启后，页面右下角调试窗口会直接显示；关闭后系统级禁用。
+                                    <span id="debugPanelSavingHint" class="ms-2 d-none">正在保存...</span>
+                                    <span id="debugPanelSaveResult" class="ms-2"></span>
                                     @if (Model.UiDebugPanelUpdatedAt.HasValue)
                                     {
-                                        <span class="ms-2">上次更新：@Model.UiDebugPanelUpdatedAt.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                                        <span id="debugPanelUpdatedAt" class="ms-2">上次更新：@Model.UiDebugPanelUpdatedAt.Value.ToString("yyyy-MM-dd HH:mm")</span>
+                                    }
+                                    else
+                                    {
+                                        <span id="debugPanelUpdatedAt" class="ms-2 d-none"></span>
                                     }
                                 </small>
-                                <div>
-                                    <button type="submit" class="btn btn-primary btn-sm">保存调试窗口开关</button>
-                                </div>
                             </form>
                         </div>
                     </div>
@@ -398,6 +401,132 @@
 
 @section Scripts {
     <script>
+        // 根据 URL hash 激活对应的配置页签（例如 #system）。
+        var tabButtons = document.querySelectorAll('#settingsTab button[data-bs-toggle="tab"]');
+        function activateTabByHash() {
+            if (!window.location.hash) {
+                return;
+            }
+
+            var selector = '#settingsTab button[data-bs-target="' + window.location.hash + '"]';
+            var tabButton = document.querySelector(selector);
+            if (tabButton && window.bootstrap && window.bootstrap.Tab) {
+                window.bootstrap.Tab.getOrCreateInstance(tabButton).show();
+            }
+        }
+
+        tabButtons.forEach(function(button) {
+            button.addEventListener('shown.bs.tab', function(event) {
+                var target = event.target.getAttribute('data-bs-target');
+                if (!target) {
+                    return;
+                }
+
+                history.replaceState(null, '', target);
+            });
+        });
+        activateTabByHash();
+
+        // 调试开关切换后自动保存，不再需要额外点击按钮。
+        var debugPanelForm = document.getElementById('debugPanelForm');
+        var debugPanelEnabled = document.getElementById('debugPanelEnabled');
+        var debugPanelSavingHint = document.getElementById('debugPanelSavingHint');
+        var debugPanelSaveResult = document.getElementById('debugPanelSaveResult');
+        var debugPanelUpdatedAt = document.getElementById('debugPanelUpdatedAt');
+        var debugPanelAjaxUrl = '@Url.Action("SaveDebugPanelAjax", "Settings")';
+        var isDebugPanelSaving = false;
+        if (debugPanelForm && debugPanelEnabled) {
+            debugPanelEnabled.addEventListener('change', async function() {
+                if (isDebugPanelSaving) {
+                    return;
+                }
+
+                var enabled = debugPanelEnabled.checked;
+                var previous = !enabled;
+                var tokenInput = debugPanelForm.querySelector('input[name="__RequestVerificationToken"]');
+                var token = tokenInput ? tokenInput.value : '';
+                var payload = new URLSearchParams();
+                payload.set('__RequestVerificationToken', token);
+                payload.set('enabled', enabled ? 'true' : 'false');
+
+                isDebugPanelSaving = true;
+                if (debugPanelSavingHint) {
+                    debugPanelSavingHint.classList.remove('d-none');
+                }
+                if (debugPanelSaveResult) {
+                    debugPanelSaveResult.textContent = '';
+                    debugPanelSaveResult.classList.remove('text-danger');
+                    debugPanelSaveResult.classList.remove('text-success');
+                }
+
+                try {
+                    var response = await fetch(debugPanelAjaxUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                        },
+                        body: payload.toString(),
+                        credentials: 'same-origin'
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('保存失败，状态码：' + response.status);
+                    }
+
+                    var data = await response.json();
+                    if (!data || data.success !== true) {
+                        throw new Error('保存失败，接口返回异常');
+                    }
+
+                    var currentEnabled = !!data.enabled;
+                    debugPanelEnabled.checked = currentEnabled;
+                    document.body.dataset.debugPanelEnabled = currentEnabled ? 'true' : 'false';
+
+                    if (debugPanelUpdatedAt && data.updatedAt) {
+                        debugPanelUpdatedAt.textContent = '上次更新：' + data.updatedAt;
+                        debugPanelUpdatedAt.classList.remove('d-none');
+                    }
+
+                    var configRows = document.querySelectorAll('#system table tbody tr');
+                    configRows.forEach(function(row) {
+                        var keyCell = row.querySelector('td code');
+                        if (!keyCell || keyCell.textContent.trim() !== 'Ui.DebugPanelEnabled') {
+                            return;
+                        }
+
+                        var cells = row.querySelectorAll('td');
+                        if (cells.length >= 2) {
+                            cells[1].textContent = currentEnabled ? '是' : '否';
+                        }
+
+                        if (cells.length >= 4 && data.updatedAt) {
+                            cells[3].textContent = data.updatedAt;
+                        }
+                    });
+
+                    if (debugPanelSaveResult) {
+                        debugPanelSaveResult.textContent = data.message || '保存成功';
+                        debugPanelSaveResult.classList.add('text-success');
+                    }
+
+                    window.dispatchEvent(new CustomEvent('lvc-debug-panel-system-toggle', {
+                        detail: { enabled: currentEnabled }
+                    }));
+                } catch (error) {
+                    debugPanelEnabled.checked = previous;
+                    if (debugPanelSaveResult) {
+                        debugPanelSaveResult.textContent = error && error.message ? error.message : '保存失败，请稍后重试';
+                        debugPanelSaveResult.classList.add('text-danger');
+                    }
+                } finally {
+                    isDebugPanelSaving = false;
+                    if (debugPanelSavingHint) {
+                        debugPanelSavingHint.classList.add('d-none');
+                    }
+                }
+            });
+        }
+
         // 编辑端点模态框数据填充
         var editEndpointModal = document.getElementById('editEndpointModal');
         if (editEndpointModal) {

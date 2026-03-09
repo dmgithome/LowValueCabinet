@@ -1,78 +1,76 @@
 @model LowValueCabinet.Web.Models.MonitoringViewModel
 @using LowValueCabinet.Domain.Enums
 @{
-    ViewData["Title"] = "监控中心";
+    ViewData["Title"] = "预警中心";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4>监控中心</h4>
-    <div>
-        <span class="badge bg-success me-2">正常: @Model.NormalCount</span>
-        <span class="badge bg-warning me-2">预警: @Model.WarningCount</span>
-        <span class="badge bg-danger">严重缺货: @Model.SevereShortageCount</span>
-    </div>
-</div>
-
-<div id="monitoringActionAlert" class="alert d-none" role="alert"></div>
-
-<!-- Tab 导航 -->
-<ul class="nav nav-tabs mb-3" id="monitoringTabs" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
-            概览
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="alerts-tab" data-bs-toggle="tab" data-bs-target="#alerts" type="button" role="tab">
-            预警 & 缺货
-            @if (Model.AlertItems.Any())
-            {
-                <span class="badge bg-danger ms-1">@Model.AlertItems.Count()</span>
-            }
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="apply-tab" data-bs-toggle="tab" data-bs-target="#apply" type="button" role="tab">
-            申领跟踪
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="replenish-tab" data-bs-toggle="tab" data-bs-target="#replenish" type="button" role="tab">
-            补货跟踪
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="strategy-tab" data-bs-toggle="tab" data-bs-target="#strategy" type="button" role="tab">
-            策略配置
-        </button>
-    </li>
-</ul>
-
-<!-- Tab 内容 -->
-<div class="tab-content" id="monitoringTabContent">
-    <!-- Tab1: 概览 -->
-    <div class="tab-pane fade show active" id="overview" role="tabpanel">
-        @await Html.PartialAsync("_OverviewTab", Model)
+<div class="alert-center-page fade-in">
+    <div class="page-header d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 ui-final-page-header">
+        <div>
+            <h1 class="page-title mb-0">预警中心</h1>
+            <p class="page-subtitle mb-0">统一监控库存风险、申领执行与补货生命周期。</p>
+        </div>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="badge bg-success">正常: @Model.NormalCount</span>
+            <span class="badge bg-warning">预警: @Model.WarningCount</span>
+            <span class="badge bg-danger">严重缺货: @Model.SevereShortageCount</span>
+        </div>
     </div>
 
-    <!-- Tab2: 预警 & 缺货 -->
-    <div class="tab-pane fade" id="alerts" role="tabpanel">
-        @await Html.PartialAsync("_AlertsTab", Model.AlertItems)
-    </div>
+    <div id="monitoringActionAlert" class="alert d-none" role="alert"></div>
 
-    <!-- Tab3: 申领跟踪 -->
-    <div class="tab-pane fade" id="apply" role="tabpanel">
-        @await Html.PartialAsync("_ApplyTrackingTab", Model.ApplyOrders)
-    </div>
+    <ul class="nav nav-tabs mb-3" id="monitoringTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
+                概览
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="alerts-tab" data-bs-toggle="tab" data-bs-target="#alerts" type="button" role="tab">
+                预警中心
+                @if (Model.AlertItems.Any())
+                {
+                    <span class="badge bg-danger ms-1">@Model.AlertItems.Count()</span>
+                }
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="apply-tab" data-bs-toggle="tab" data-bs-target="#apply" type="button" role="tab">
+                申领跟踪
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="replenish-tab" data-bs-toggle="tab" data-bs-target="#replenish" type="button" role="tab">
+                补货跟踪
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="strategy-tab" data-bs-toggle="tab" data-bs-target="#strategy" type="button" role="tab">
+                策略配置
+            </button>
+        </li>
+    </ul>
 
-    <!-- Tab4: 补货跟踪 -->
-    <div class="tab-pane fade" id="replenish" role="tabpanel">
-        @await Html.PartialAsync("_ReplenishTrackingTab", Model.ReplenishItems)
-    </div>
+    <div class="tab-content" id="monitoringTabContent">
+        <div class="tab-pane fade show active" id="overview" role="tabpanel">
+            @await Html.PartialAsync("_OverviewTab", Model)
+        </div>
 
-    <!-- Tab5: 策略配置 -->
-    <div class="tab-pane fade" id="strategy" role="tabpanel">
-        @await Html.PartialAsync("_StrategyTab", Model)
+        <div class="tab-pane fade" id="alerts" role="tabpanel">
+            @await Html.PartialAsync("_AlertsTab", Model.AlertItems)
+        </div>
+
+        <div class="tab-pane fade" id="apply" role="tabpanel">
+            @await Html.PartialAsync("_ApplyTrackingTab", Model.ApplyOrders)
+        </div>
+
+        <div class="tab-pane fade" id="replenish" role="tabpanel">
+            @await Html.PartialAsync("_ReplenishTrackingTab", Model.ReplenishItems)
+        </div>
+
+        <div class="tab-pane fade" id="strategy" role="tabpanel">
+            @await Html.PartialAsync("_StrategyTab", Model)
+        </div>
     </div>
 </div>
 

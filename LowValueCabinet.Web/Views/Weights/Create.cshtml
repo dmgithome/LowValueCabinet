@@ -28,6 +28,10 @@
                 <form asp-action="Create" method="post" id="weightForm">
                     @Html.AntiForgeryToken()
                     <input type="hidden" asp-for="CabinetId" />
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    }
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -42,14 +46,21 @@
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label asp-for="SensorId" class="form-label">传感器 ID</label>
+                            <label asp-for="SensorId" class="form-label">传感器 ID <span class="text-danger">*</span></label>
                             <div class="input-group">
-                                <input asp-for="SensorId" class="form-control" id="sensorIdInput" placeholder="从右侧选择或手动输入" />
+                                <input asp-for="SensorId"
+                                       class="form-control"
+                                       id="sensorIdInput"
+                                       placeholder="例如：AA:BB:CC:DD:EE:FF"
+                                       required
+                                       pattern="([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"
+                                       title="请输入标准 MAC 格式，例如：AA:BB:CC:DD:EE:FF" />
                                 <button type="button" class="btn btn-outline-secondary" onclick="clearSensorId()" title="清空">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             </div>
-                            <small class="text-muted">传感器的唯一标识</small>
+                            <small class="text-muted">传感器唯一标识，必须是标准 MAC 格式（AA:BB:CC:DD:EE:FF）</small>
+                            <span asp-validation-for="SensorId" class="text-danger"></span>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label asp-for="WarnLimit" class="form-label">预警线</label>
@@ -156,6 +167,29 @@
 @section Scripts {
     <script>
         var cabinetMac = '@cabinetMac';
+        var macPattern = /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/;
+
+        (function bindCreateValidation() {
+            var form = document.getElementById('weightForm');
+            var sensorInput = document.getElementById('sensorIdInput');
+            if (!form || !sensorInput) return;
+
+            form.addEventListener('submit', function (event) {
+                var sensorId = (sensorInput.value || '').trim();
+                if (!sensorId) {
+                    alert('请填写传感器 ID');
+                    sensorInput.focus();
+                    event.preventDefault();
+                    return;
+                }
+
+                if (!macPattern.test(sensorId)) {
+                    alert('传感器 ID 格式不正确，请使用 MAC 格式，例如 AA:BB:CC:DD:EE:FF');
+                    sensorInput.focus();
+                    event.preventDefault();
+                }
+            });
+        })();
 
         function discoverWeights() {
             if (!cabinetMac) {

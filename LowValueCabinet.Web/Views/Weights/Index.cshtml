@@ -1,337 +1,405 @@
 @model LowValueCabinet.Domain.Common.PagedResult<LowValueCabinet.Domain.Entities.Inventory.Weight>
 @{
-    ViewData["Title"] = "货位管理";
+    ViewData["Title"] = "库存列表";
     var currentCabinet = ViewBag.CurrentCabinet as LowValueCabinet.Domain.Entities.Inventory.Cabinet;
     var discoveredWeights = ViewBag.DiscoveredWeights as List<LowValueCabinet.Application.Interfaces.DiscoveredWeight> ?? new List<LowValueCabinet.Application.Interfaces.DiscoveredWeight>();
     var cabinetMac = currentCabinet?.SdCode ?? "";
+
+    var pageItems = Model.Items.ToList();
+    var warningCount = pageItems.Count(item => item.WarnLimit > 0 && item.Total <= item.WarnLimit);
+    var emergencyCount = pageItems.Count(item => item.WarnLimit > 0 && item.Total <= Math.Max(1, (int)Math.Ceiling(item.WarnLimit * 0.5)));
+    var enabledCount = pageItems.Count(item => item.State);
+    var healthyRate = pageItems.Count == 0
+        ? 100
+        : (int)Math.Round(((double)(pageItems.Count - warningCount) / pageItems.Count) * 100);
 }
 
-<div class="page-header">
-    <div class="d-flex justify-content-between align-items-center">
-        <div>
-            <h1 class="page-title">货位管理</h1>
-            <p class="page-subtitle">
-                @if (currentCabinet != null)
-                {
-                    <span>货柜：<strong>@currentCabinet.Name</strong></span>
-                    if (!string.IsNullOrEmpty(currentCabinet.SdCode))
+<div class="inventory-medical-page fade-in">
+    <div class="page-header ui-final-page-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1 class="page-title">库存列表</h1>
+                <p class="page-subtitle">
+                    @if (currentCabinet != null)
                     {
-                        <span class="ms-2"><code>@currentCabinet.SdCode</code></span>
+                        <span>货柜：<strong>@currentCabinet.Name</strong></span>
+                        if (!string.IsNullOrEmpty(currentCabinet.SdCode))
+                        {
+                            <span class="ms-2"><code>@currentCabinet.SdCode</code></span>
+                        }
                     }
-                }
-                else
+                    else
+                    {
+                        <span>统一查看货位库存与风险状态（仅展示层改造）</span>
+                    }
+                </p>
+            </div>
+            <div class="btn-group">
+                @if (ViewBag.SelectedCabinetId != null)
                 {
-                    <span>管理货柜下的货位传感器</span>
+                    <a asp-action="Create" asp-route-cabinetId="@ViewBag.SelectedCabinetId" class="btn btn-primary">
+                        <i class="bi bi-plus-lg me-1"></i>新增货位
+                    </a>
                 }
-            </p>
-        </div>
-        <div class="btn-group">
-            @if (ViewBag.SelectedCabinetId != null)
-            {
-                <a asp-action="Create" asp-route-cabinetId="@ViewBag.SelectedCabinetId" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-1"></i>新增货位
+                <a asp-controller="Cabinets" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>返回货柜
                 </a>
-            }
-            <a asp-controller="Cabinets" asp-action="Index" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1"></i>返回货柜
-            </a>
+            </div>
         </div>
     </div>
-</div>
 
+    @if (emergencyCount > 0)
+    {
+        <div class="risk-strip risk-strip-danger mb-3">
+            <i class="bi bi-exclamation-octagon-fill"></i>
+            <span>本页存在 <strong>@emergencyCount</strong> 个紧急库存项（库存已跌破预警线 50%）。建议优先处理。</span>
+        </div>
+    }
+    else if (warningCount > 0)
+    {
+        <div class="risk-strip risk-strip-warning mb-3">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>本页存在 <strong>@warningCount</strong> 个预警项，建议尽快补货或发起申领。</span>
+        </div>
+    }
+    else
+    {
+        <div class="risk-strip risk-strip-safe mb-3">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>当前页库存状态平稳，未发现预警项。</span>
+        </div>
+    }
 
-<div class="row">
-    <!-- 左侧：货位列表 -->
-    <div class="col-lg-8">
-        <!-- 筛选卡片 -->
-        <div class="card mb-3">
-            <div class="card-body py-2">
-                <form method="get" class="row g-2 align-items-center">
-                    <div class="col-auto">
-                        <label class="form-label mb-0 me-2"><i class="bi bi-funnel me-1"></i>筛选：</label>
+    <div class="ui-final-kpi-grid mb-3">
+        <div class="ui-final-kpi-card">
+            <span class="kpi-label">货位总数（分页总计）</span>
+            <span class="kpi-value">@Model.TotalCount</span>
+        </div>
+        <div class="ui-final-kpi-card">
+            <span class="kpi-label">本页预警</span>
+            <span class="kpi-value text-warning">@warningCount</span>
+        </div>
+        <div class="ui-final-kpi-card">
+            <span class="kpi-label">本页紧急</span>
+            <span class="kpi-value text-danger">@emergencyCount</span>
+        </div>
+        <div class="ui-final-kpi-card">
+            <span class="kpi-label">运行中货位</span>
+            <span class="kpi-value">@enabledCount / @pageItems.Count</span>
+            <span class="kpi-footnote">健康率 @healthyRate%</span>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card mb-3 ui-panel-card">
+                <div class="card-body py-2">
+                    <form method="get" class="row g-2 align-items-center">
+                        <div class="col-auto">
+                            <label class="form-label mb-0 me-2"><i class="bi bi-funnel me-1"></i>筛选：</label>
+                        </div>
+                        <div class="col-auto">
+                            <select name="cabinetId" asp-items="@ViewBag.Cabinets" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">全部货柜</option>
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <input type="text" name="subCode" value="@ViewBag.SubCode" class="form-control form-control-sm" placeholder="商品编码" />
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-search me-1"></i>查询
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card ui-panel-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-grid-3x3 me-2"></i>库存明细</span>
+                    <span class="badge bg-secondary">共 @Model.TotalCount 个货位</span>
+                </div>
+                <div class="card-body p-0">
+                    @if (Model.Items.Any())
+                    {
+                        <div class="table-responsive inventory-table-wrap">
+                            <table class="table table-hover mb-0 inventory-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 60px;">ID</th>
+                                        <th>名称</th>
+                                        <th>传感器 ID</th>
+                                        <th>绑定商品</th>
+                                        <th>库存与风险</th>
+                                        <th>运行状态</th>
+                                        <th style="width: 180px;">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in Model.Items)
+                                    {
+                                        var isWarning = item.WarnLimit > 0 && item.Total <= item.WarnLimit;
+                                        var criticalThreshold = Math.Max(1, (int)Math.Ceiling(item.WarnLimit * 0.5));
+                                        var isEmergency = item.WarnLimit > 0 && item.Total <= criticalThreshold;
+                                        var riskPercent = item.WarnLimit > 0
+                                            ? Math.Clamp((int)Math.Round((double)item.Total / item.WarnLimit * 100), 0, 140)
+                                            : 100;
+                                        <tr class="inventory-row @(isEmergency ? "is-emergency" : isWarning ? "is-warning" : "")">
+                                            <td><span class="text-muted">#@item.Id</span></td>
+                                            <td><strong>@item.Name</strong></td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(item.SensorId))
+                                                {
+                                                    <code class="small">@item.SensorId</code>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">未绑定</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(item.SubCode) && item.SubCode != "000-000")
+                                                {
+                                                    <span class="badge bg-primary">@item.SubCode</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">未绑定</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="inventory-stock-cell">
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                        @if (isEmergency)
+                                                        {
+                                                            <span class="inventory-stock-tag tag-emergency">紧急</span>
+                                                        }
+                                                        else if (isWarning)
+                                                        {
+                                                            <span class="inventory-stock-tag tag-warning">预警</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="inventory-stock-tag tag-safe">正常</span>
+                                                        }
+                                                        <span class="fw-semibold">@item.Total</span>
+                                                        @if (item.WarnLimit > 0)
+                                                        {
+                                                            <small class="text-muted">/ 预警线 @item.WarnLimit</small>
+                                                        }
+                                                    </div>
+                                                    @if (item.WarnLimit > 0)
+                                                    {
+                                                        <div class="inventory-risk-meter @(isEmergency ? "is-emergency" : isWarning ? "is-warning" : "is-safe")" style="--risk-percent:@riskPercent%;"></div>
+                                                    }
+                                                </div>
+                                            </td>
+                                            <td>
+                                                @if (item.State)
+                                                {
+                                                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>启用</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary"><i class="bi bi-pause-circle me-1"></i>停用</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm inventory-actions">
+                                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-primary" title="编辑">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    @if (!string.IsNullOrEmpty(item.SubCode) && item.SubCode != "000-000")
+                                                    {
+                                                        <form asp-action="Unbind" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定解绑此货位吗？');">
+                                                            @Html.AntiForgeryToken()
+                                                            <button type="submit" class="btn btn-outline-warning" title="解绑">
+                                                                <i class="bi bi-link-45deg"></i>
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                    <form asp-action="Delete" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定删除此货位吗？');">
+                                                        @Html.AntiForgeryToken()
+                                                        <button type="submit" class="btn btn-outline-danger" title="删除">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state py-5">
+                            <i class="bi bi-grid-3x3" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3">暂无货位</h5>
+                            <p class="text-muted">
+                                @if (ViewBag.SelectedCabinetId != null)
+                                {
+                                    <span>点击“新增货位”或从右侧发现的货位中批量添加</span>
+                                }
+                                else
+                                {
+                                    <span>请先选择一个货柜</span>
+                                }
+                            </p>
+                        </div>
+                    }
+                </div>
+
+                @if (Model.TotalPages > 1)
+                {
+                    <div class="card-footer">
+                        <nav>
+                            <ul class="pagination pagination-sm justify-content-center mb-0">
+                                <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
+                                    <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="1">
+                                        <i class="bi bi-chevron-double-left"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
+                                    <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex - 1)">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item disabled">
+                                    <span class="page-link">第 @Model.PageIndex / @Model.TotalPages 页</span>
+                                </li>
+                                <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
+                                    <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex + 1)">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
+                                    <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@Model.TotalPages">
+                                        <i class="bi bi-chevron-double-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
                     </div>
-                    <div class="col-auto">
-                        <select name="cabinetId" asp-items="@ViewBag.Cabinets" class="form-select form-select-sm" onchange="this.form.submit()">
-                            <option value="">-- 全部货柜 --</option>
-                        </select>
-                    </div>
-                    <div class="col-auto">
-                        <input type="text" name="subCode" value="@ViewBag.SubCode" class="form-control form-control-sm" placeholder="商品编码" />
-                    </div>
-                    <div class="col-auto">
-                        <button type="submit" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-search me-1"></i>查询
-                        </button>
-                    </div>
-                </form>
+                }
             </div>
         </div>
 
-        <!-- 货位列表 -->
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-grid-3x3 me-2"></i>货位列表</span>
-                <span class="badge bg-secondary">共 @Model.TotalCount 个货位</span>
-            </div>
-            <div class="card-body p-0">
-                @if (Model.Items.Any())
-                {
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 60px;">ID</th>
-                                    <th>名称</th>
-                                    <th>传感器 ID</th>
-                                    <th>绑定商品</th>
-                                    <th>库存</th>
-                                    <th>状态</th>
-                                    <th style="width: 160px;">操作</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in Model.Items)
-                                {
-                                    <tr>
-                                        <td><span class="text-muted">#@item.Id</span></td>
-                                        <td><strong>@item.Name</strong></td>
-                                        <td>
-                                            @if (!string.IsNullOrEmpty(item.SensorId))
-                                            {
-                                                <code class="small">@item.SensorId</code>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-muted">未绑定</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (!string.IsNullOrEmpty(item.SubCode) && item.SubCode != "000-000")
-                                            {
-                                                <span class="badge bg-primary">@item.SubCode</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-muted">未绑定</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (item.WarnLimit > 0 && item.Total <= item.WarnLimit)
-                                            {
-                                                <span class="badge bg-danger">
-                                                    <i class="bi bi-exclamation-triangle me-1"></i>@item.Total / @item.WarnLimit
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-success">@item.Total</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (item.State)
-                                            {
-                                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>启用</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-secondary"><i class="bi bi-pause-circle me-1"></i>停用</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-primary" title="编辑">
-                                                    <i class="bi bi-pencil"></i>
-                                                </a>
-                                                @if (!string.IsNullOrEmpty(item.SubCode) && item.SubCode != "000-000")
-                                                {
-                                                    <form asp-action="Unbind" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定解绑此货位吗？');">
-                                                        @Html.AntiForgeryToken()
-                                                        <button type="submit" class="btn btn-outline-warning" title="解绑">
-                                                            <i class="bi bi-link-45deg"></i>
-                                                        </button>
-                                                    </form>
-                                                }
-                                                <form asp-action="Delete" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定删除此货位吗？');">
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-outline-danger" title="删除">
-                                                        <i class="bi bi-trash"></i>
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+        <div class="col-lg-4">
+            @if (currentCabinet != null && !string.IsNullOrEmpty(currentCabinet.SdCode))
+            {
+                <div class="card ui-panel-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center gap-2">
+                            <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                            <span class="badge bg-secondary" id="discoveredCountBadge">共 @discoveredWeights.Count 个</span>
+                        </div>
+                        <div class="btn-group btn-group-sm device-discovery-actions">
+                            <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
+                                <i class="bi bi-search me-1"></i>扫描
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="refreshWeightList()">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" onclick="clearWeightList()">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
                     </div>
-                }
-                else
-                {
-                    <div class="empty-state py-5">
-                        <i class="bi bi-grid-3x3" style="font-size: 3rem;"></i>
-                        <h5 class="mt-3">暂无货位</h5>
-                        <p class="text-muted">
-                            @if (ViewBag.SelectedCabinetId != null)
+                    <div class="card-body p-0">
+                        <div id="weightListContainer">
+                            @if (discoveredWeights.Any())
                             {
-                                <span>点击"新增货位"或从右侧发现的货位中批量添加</span>
+                                <div class="list-group list-group-flush" id="weightList">
+                                    @foreach (var weight in discoveredWeights)
+                                    {
+                                        <label class="list-group-item list-group-item-action @(weight.IsUsed ? "disabled" : "")">
+                                            <div class="d-flex w-100 justify-content-between align-items-center">
+                                                <div class="d-flex align-items-center">
+                                                    @if (!weight.IsUsed)
+                                                    {
+                                                        <input type="checkbox" class="form-check-input me-2 weight-checkbox" value="@weight.SensorId" />
+                                                    }
+                                                    <div>
+                                                        <h6 class="mb-1">
+                                                            <code>@weight.SensorId</code>
+                                                            @if (weight.IsUsed)
+                                                            {
+                                                                <span class="badge bg-secondary ms-2">已添加</span>
+                                                            }
+                                                        </h6>
+                                                        <small class="text-muted">
+                                                            @(weight.Name ?? "未命名")
+                                                            @if (!string.IsNullOrEmpty(weight.SubCode))
+                                                            {
+                                                                <span>| 编码: @weight.SubCode</span>
+                                                            }
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    }
+                                </div>
                             }
                             else
                             {
-                                <span>请先选择一个货柜</span>
+                                <div class="empty-state py-4">
+                                    <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                    <h6 class="mt-2">暂无发现的货位</h6>
+                                    <p class="text-muted small">点击“扫描”按钮发现在线货位</p>
+                                </div>
                             }
-                        </p>
+                        </div>
                     </div>
-                }
-            </div>
+                    <div class="card-footer">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll()">
+                                <label class="form-check-label" for="selectAll">全选</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-success" onclick="batchAddWeights()" id="batchAddBtn">
+                                <i class="bi bi-plus-lg me-1"></i>批量添加
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
-            @if (Model.TotalPages > 1)
+                <div class="alert alert-info mt-3 inventory-help-alert">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>提示：</strong>点击“扫描”后，系统会向货柜发送获取货位命令。勾选需要添加的货位后点击“批量添加”即可创建。
+                </div>
+            }
+            else if (currentCabinet != null)
             {
-                <div class="card-footer">
-                    <nav>
-                        <ul class="pagination pagination-sm justify-content-center mb-0">
-                            <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
-                                <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="1">
-                                    <i class="bi bi-chevron-double-left"></i>
-                                </a>
-                            </li>
-                            <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
-                                <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex - 1)">
-                                    <i class="bi bi-chevron-left"></i>
-                                </a>
-                            </li>
-                            <li class="page-item disabled">
-                                <span class="page-link">第 @Model.PageIndex / @Model.TotalPages 页</span>
-                            </li>
-                            <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
-                                <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex + 1)">
-                                    <i class="bi bi-chevron-right"></i>
-                                </a>
-                            </li>
-                            <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
-                                <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@Model.TotalPages">
-                                    <i class="bi bi-chevron-double-right"></i>
-                                </a>
-                            </li>
-                        </ul>
-                    </nav>
+                <div class="card ui-panel-card">
+                    <div class="card-body">
+                        <div class="empty-state py-4">
+                            <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">货柜未绑定设备</h6>
+                            <p class="text-muted small">请先为货柜绑定设备 MAC 地址</p>
+                            <a asp-controller="Cabinets" asp-action="Edit" asp-route-id="@currentCabinet.Id" class="btn btn-sm btn-primary">
+                                <i class="bi bi-pencil me-1"></i>编辑货柜
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card ui-panel-card">
+                    <div class="card-body">
+                        <div class="empty-state py-4">
+                            <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">请选择货柜</h6>
+                            <p class="text-muted small">从左侧筛选器选择一个货柜以查看货位发现功能</p>
+                        </div>
+                    </div>
                 </div>
             }
         </div>
-    </div>
-
-    <!-- 右侧：货位发现 -->
-    <div class="col-lg-4">
-        @if (currentCabinet != null && !string.IsNullOrEmpty(currentCabinet.SdCode))
-        {
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <div class="d-flex align-items-center gap-2">
-                        <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
-                        <span class="badge bg-secondary" id="discoveredCountBadge">共 @discoveredWeights.Count 个</span>
-                    </div>
-                    <div class="btn-group btn-group-sm">
-                        <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
-                            <i class="bi bi-search me-1"></i>扫描
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary" onclick="refreshWeightList()">
-                            <i class="bi bi-arrow-clockwise"></i>
-                        </button>
-                        <button type="button" class="btn btn-outline-danger" onclick="clearWeightList()">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="card-body p-0">
-                    <div id="weightListContainer">
-                        @if (discoveredWeights.Any())
-                        {
-                            <div class="list-group list-group-flush" id="weightList">
-                                @foreach (var weight in discoveredWeights)
-                                {
-                                    <label class="list-group-item list-group-item-action @(weight.IsUsed ? "disabled" : "")">
-                                        <div class="d-flex w-100 justify-content-between align-items-center">
-                                            <div class="d-flex align-items-center">
-                                                @if (!weight.IsUsed)
-                                                {
-                                                    <input type="checkbox" class="form-check-input me-2 weight-checkbox" value="@weight.SensorId" />
-                                                }
-                                                <div>
-                                                    <h6 class="mb-1">
-                                                        <code>@weight.SensorId</code>
-                                                        @if (weight.IsUsed)
-                                                        {
-                                                            <span class="badge bg-secondary ms-2">已添加</span>
-                                                        }
-                                                    </h6>
-                                                    <small class="text-muted">
-                                                        @(weight.Name ?? "未命名")
-                                                        @if (!string.IsNullOrEmpty(weight.SubCode))
-                                                        {
-                                                            <span>| 编码: @weight.SubCode</span>
-                                                        }
-                                                    </small>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </label>
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
-                                <h6 class="mt-2">暂无发现的货位</h6>
-                                <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
-                            </div>
-                        }
-                    </div>
-                </div>
-                <div class="card-footer">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="form-check">
-                            <input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll()">
-                            <label class="form-check-label" for="selectAll">全选</label>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-success" onclick="batchAddWeights()" id="batchAddBtn">
-                            <i class="bi bi-plus-lg me-1"></i>批量添加
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="alert alert-info mt-3">
-                <i class="bi bi-info-circle me-2"></i>
-                <strong>提示：</strong>点击"扫描"按钮后，系统会向货柜发送获取货位列表命令。勾选需要添加的货位，点击"批量添加"即可快速创建。
-            </div>
-        }
-        else if (currentCabinet != null)
-        {
-            <div class="card">
-                <div class="card-body">
-                    <div class="empty-state py-4">
-                        <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
-                        <h6 class="mt-2">货柜未绑定设备</h6>
-                        <p class="text-muted small">请先为货柜绑定设备 MAC 地址</p>
-                        <a asp-controller="Cabinets" asp-action="Edit" asp-route-id="@currentCabinet.Id" class="btn btn-sm btn-primary">
-                            <i class="bi bi-pencil me-1"></i>编辑货柜
-                        </a>
-                    </div>
-                </div>
-            </div>
-        }
-        else
-        {
-            <div class="card">
-                <div class="card-body">
-                    <div class="empty-state py-4">
-                        <i class="bi bi-inbox" style="font-size: 2rem;"></i>
-                        <h6 class="mt-2">请选择货柜</h6>
-                        <p class="text-muted small">从左侧筛选器选择一个货柜以查看货位发现功能</p>
-                    </div>
-                </div>
-            </div>
-        }
     </div>
 </div>
 
@@ -492,7 +560,6 @@
                 });
         }
 
-        // 每 5 秒自动刷新货位列表
         if (cabinetMac) {
             setInterval(refreshWeightList, 5000);
         }

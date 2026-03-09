@@ -151,7 +151,7 @@
                                         @if (Model.LocalIpv4Options.Any())
                                         {
                                             <select name="localHostIp" id="localHostIp" class="form-select" required>
-                                                <option value="">-- 选择网口 IP --</option>
+                                                <option value="">选择网口 IP</option>
                                                 @foreach (var opt in Model.LocalIpv4Options)
                                                 {
                                                     var selectedIp = Model.Settings.LocalHostIp ?? Model.DetectedLocalIp;
@@ -195,7 +195,7 @@
                                         @if (Model.CabinetGroups.Any())
                                         {
                                             <select name="localHostName" class="form-select" required>
-                                                <option value="">-- 选择货柜组 --</option>
+                                                <option value="">选择货柜组</option>
                                                 @foreach (var group in Model.CabinetGroups)
                                                 {
                                                     var isSelected = Model.Settings.LocalHostName == group.Name;

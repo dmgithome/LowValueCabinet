@@ -6,7 +6,7 @@ namespace LowValueCabinet.Web.Common;
 public static class SystemConfigKeys
 {
     /// <summary>
-    /// 是否允许前端开启调试窗口（debug=1）。
+    /// 是否开启前端请求调试窗口（全局开关）。
     /// </summary>
     public const string UiDebugPanelEnabled = "Ui.DebugPanelEnabled";
 }

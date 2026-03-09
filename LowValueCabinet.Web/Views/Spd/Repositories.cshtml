@@ -4,9 +4,12 @@
     var cursor = ViewBag.Cursor as LowValueCabinet.Domain.Entities.Integration.UpdateCursor;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4>仓库列表</h4>
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <div>
+        <h1 class="page-title">仓库列表</h1>
+        <p class="page-subtitle">查看 SPD 仓库树并手动触发同步。</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
         <button id="syncRepositoriesBtn" type="button" class="btn btn-primary">立即同步</button>
         <a asp-action="Index" class="btn btn-outline-secondary">返回</a>
     </div>

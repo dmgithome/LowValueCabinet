@@ -1593,3 +1593,422 @@ code {
 }
 
 .cursor-pointer { cursor: pointer; }
+
+/* ========================================
+   UI Final (B Medical Light + C Alert Contrast)
+   Inventory List + Alert Center
+   ======================================== */
+
+:root {
+    --ui-medical-primary: #2f6fec;
+    --ui-medical-primary-hover: #2459bd;
+    --ui-medical-bg: #f4f8ff;
+    --ui-medical-surface: #ffffff;
+    --ui-medical-border: #d7e3f7;
+    --ui-medical-text: #1e3251;
+    --ui-alert-warning: #f4a100;
+    --ui-alert-danger: #d64545;
+    --ui-alert-safe: #1f9d6a;
+    --ui-radius-md: 12px;
+    --ui-spacing: 16px;
+}
+
+.inventory-medical-page,
+.alert-center-page {
+    background: linear-gradient(180deg, rgba(244, 248, 255, 0.78) 0%, rgba(255, 255, 255, 0.72) 100%);
+    border: 1px solid var(--ui-medical-border);
+    border-radius: calc(var(--ui-radius-md) + 2px);
+    padding: calc(var(--ui-spacing) + 2px);
+}
+
+.ui-final-page-header {
+    border-bottom: 1px solid var(--ui-medical-border);
+    padding-bottom: 10px;
+}
+
+.ui-panel-card {
+    border-color: var(--ui-medical-border);
+    border-radius: var(--ui-radius-md);
+}
+
+.ui-panel-card .card-header {
+    background: linear-gradient(180deg, #f7fbff 0%, #f1f7ff 100%);
+}
+
+.ui-final-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ui-final-kpi-card {
+    background: var(--ui-medical-surface);
+    border: 1px solid var(--ui-medical-border);
+    border-radius: var(--ui-radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(47, 111, 236, 0.08);
+}
+
+.kpi-label {
+    font-size: var(--text-xs);
+    color: #5f7191;
+}
+
+.kpi-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--ui-medical-text);
+    line-height: 1.2;
+}
+
+.kpi-footnote {
+    font-size: var(--text-xs);
+    color: #7388ab;
+}
+
+.risk-strip {
+    border-radius: var(--ui-radius-md);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    font-size: var(--text-sm);
+}
+
+.risk-strip i {
+    font-size: 1rem;
+}
+
+.risk-strip-safe {
+    background: #eaf9f2;
+    border-color: #c7eedd;
+    color: #1d6f50;
+}
+
+.risk-strip-warning {
+    background: #fff8e8;
+    border-color: #ffe4ad;
+    color: #8f5a08;
+}
+
+.risk-strip-danger {
+    background: #fff0f0;
+    border-color: #ffc5c5;
+    color: #9c2d2d;
+}
+
+.inventory-table-wrap {
+    border-radius: var(--ui-radius-md);
+}
+
+.inventory-row.is-warning td {
+    background: #fffaf0;
+}
+
+.inventory-row.is-emergency td {
+    background: #fff3f3;
+}
+
+.inventory-row.is-emergency {
+    box-shadow: inset 4px 0 0 var(--ui-alert-danger);
+}
+
+.inventory-stock-cell {
+    min-width: 180px;
+}
+
+.inventory-stock-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.inventory-stock-tag.tag-safe {
+    color: #1e7f58;
+    background: #e4f8ef;
+}
+
+.inventory-stock-tag.tag-warning {
+    color: #9b6205;
+    background: #fff3d7;
+}
+
+.inventory-stock-tag.tag-emergency {
+    color: #a62f2f;
+    background: #ffe2e2;
+}
+
+.inventory-risk-meter {
+    margin-top: 7px;
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: #edf2fb;
+    overflow: hidden;
+}
+
+.inventory-risk-meter::after {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--risk-percent, 100%);
+    transition: width 220ms ease;
+}
+
+.inventory-risk-meter.is-safe::after {
+    background: linear-gradient(90deg, #63c99d, #2aa874);
+}
+
+.inventory-risk-meter.is-warning::after {
+    background: linear-gradient(90deg, #f8c25c, #f4a100);
+}
+
+.inventory-risk-meter.is-emergency::after {
+    background: linear-gradient(90deg, #ef8d8d, #d64545);
+}
+
+.inventory-medical-page .btn,
+.alert-center-page .btn {
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.inventory-medical-page .btn:hover,
+.alert-center-page .btn:hover {
+    transform: translateY(-1px);
+}
+
+.inventory-medical-page .btn:active,
+.alert-center-page .btn:active {
+    transform: translateY(0);
+}
+
+.inventory-medical-page .btn:disabled,
+.alert-center-page .btn:disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.inventory-help-alert {
+    background: #eef6ff;
+    border-color: #d4e6ff;
+    color: #345987;
+}
+
+.alert-center-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 14px;
+}
+
+.priority-section {
+    border: 1px solid var(--ui-medical-border);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-medical-surface);
+    overflow: hidden;
+}
+
+.priority-section-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid #e6eefb;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+}
+
+.priority-section-body {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.priority-item {
+    border-radius: 10px;
+    border: 1px solid #e7edf8;
+    padding: 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+    background: #fff;
+}
+
+.priority-item.is-severe {
+    border-color: #f2b7b7;
+    background: #fff5f5;
+}
+
+.priority-item.is-warning {
+    border-color: #f2dfb0;
+    background: #fffaf0;
+}
+
+.priority-item-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+
+.priority-chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    color: #4c668f;
+    background: #e9f1ff;
+}
+
+.priority-item-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.meta-block {
+    font-size: 0.79rem;
+    color: #5e7396;
+}
+
+.priority-item-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.priority-empty {
+    text-align: center;
+    color: #7f8faa;
+    padding: 16px 10px;
+    border: 1px dashed #d6e2f7;
+    border-radius: 10px;
+    background: #fbfdff;
+}
+
+.side-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.side-kpi-item {
+    border-radius: 9px;
+    border: 1px solid #d9e5f7;
+    padding: 8px 10px;
+    background: #f8fbff;
+}
+
+.side-kpi-label {
+    font-size: 0.73rem;
+    color: #7287a7;
+    display: block;
+}
+
+.side-kpi-value {
+    font-size: 1.1rem;
+    color: #2e4770;
+    font-weight: 700;
+}
+
+.alert-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.alert-timeline-item {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 8px;
+}
+
+.alert-timeline-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    margin-top: 5px;
+    background: var(--ui-alert-warning);
+    box-shadow: 0 0 0 3px rgba(244, 161, 0, 0.15);
+}
+
+.alert-timeline-item.is-severe .alert-timeline-dot {
+    background: var(--ui-alert-danger);
+    box-shadow: 0 0 0 3px rgba(214, 69, 69, 0.18);
+}
+
+.alert-timeline-content {
+    background: #fbfdff;
+    border: 1px solid #e4ecfa;
+    border-radius: 9px;
+    padding: 8px 10px;
+}
+
+.alert-timeline-time {
+    font-size: 0.72rem;
+    color: #7f8ea8;
+}
+
+.alert-timeline-title {
+    margin-top: 3px;
+    font-weight: 600;
+    color: #2e4468;
+}
+
+.alert-timeline-meta {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: 0.75rem;
+    color: #5f7396;
+}
+
+@media (max-width: 1200px) {
+    .ui-final-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .alert-center-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .inventory-medical-page,
+    .alert-center-page {
+        padding: 12px;
+    }
+
+    .ui-final-kpi-grid,
+    .side-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .priority-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .priority-item-actions {
+        width: 100%;
+    }
+}
+
+[data-theme="dark"] .inventory-medical-page,
+[data-theme="dark"] .alert-center-page {
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.86) 0%, rgba(30, 41, 59, 0.78) 100%);
+}

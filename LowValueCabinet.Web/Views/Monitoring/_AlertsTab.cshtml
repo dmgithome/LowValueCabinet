@@ -1,98 +1,225 @@
 @model IEnumerable<LowValueCabinet.Domain.Entities.Monitoring.MonitoringItem>
 @using LowValueCabinet.Domain.Enums
+@{
+    var orderedItems = Model.OrderByDescending(m => m.Severity).ThenBy(m => m.LastStateChangedAt).ToList();
+    var severeItems = orderedItems.Where(m => m.Severity == Severity.SevereShortage).ToList();
+    var warningItems = orderedItems.Where(m => m.Severity != Severity.SevereShortage).ToList();
+    var timelineItems = orderedItems.OrderByDescending(m => m.LastStateChangedAt).Take(8).ToList();
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>预警 & 严重缺货</strong>
-        @if (Model.Any())
-        {
-            <span class="badge bg-danger">@Model.Count() 项需要关注</span>
-        }
-    </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-striped table-hover">
-                <thead>
-                    <tr>
-                        <th>货架组</th>
-                        <th>商品编码</th>
-                        <th>当前库存</th>
-                        <th>状态</th>
-                        <th>严重程度</th>
-                        <th>预警时间</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in Model.OrderByDescending(m => m.Severity).ThenBy(m => m.LastStateChangedAt))
+    var pendingApplyCount = orderedItems.Count(m => m.LifecycleState == LifecycleState.WarningPendingApply || m.LifecycleState == LifecycleState.ApplyFailed);
+    var waitingReplenishCount = orderedItems.Count(m => m.LifecycleState == LifecycleState.WaitingReplenish);
+}
+
+<div class="alert-center-layout">
+    <div class="alert-center-main">
+        <div class="priority-section priority-severe">
+            <div class="priority-section-header">
+                <div>
+                    <h6 class="mb-1"><i class="bi bi-exclamation-octagon me-1"></i>一级优先：紧急缺货</h6>
+                    <small class="text-muted">库存已处于高风险区，建议立即处理</small>
+                </div>
+                <span class="badge bg-danger">@severeItems.Count 项</span>
+            </div>
+            <div class="priority-section-body">
+                @if (severeItems.Any())
+                {
+                    @foreach (var item in severeItems)
                     {
-                        <tr class="@(item.Severity == Severity.SevereShortage ? "table-danger" : "table-warning")">
-                            <td>@item.CabinetGroupId</td>
-                            <td><code>@item.SubCode</code></td>
-                            <td>
-                                <strong>@item.CurrentTotal</strong>
-                            </td>
-                            <td>
-                                @switch (item.LifecycleState)
-                                {
-                                    case LifecycleState.Normal:
-                                        <span class="badge bg-success">正常</span>
-                                        break;
-                                    case LifecycleState.WarningPendingApply:
-                                        <span class="badge bg-warning text-dark">预警待申领</span>
-                                        break;
-                                    case LifecycleState.WaitingReplenish:
-                                        <span class="badge bg-info">等待补货</span>
-                                        break;
-                                    case LifecycleState.Replenished:
-                                        <span class="badge bg-primary">已补货</span>
-                                        break;
-                                    case LifecycleState.ApplyFailed:
-                                        <span class="badge bg-danger">申领失败</span>
-                                        break;
-                                }
-                            </td>
-                            <td>
-                                @switch (item.Severity)
-                                {
-                                    case Severity.Warning:
-                                        <span class="badge bg-warning text-dark">预警</span>
-                                        break;
-                                    case Severity.SevereShortage:
-                                        <span class="badge bg-danger">严重缺货</span>
-                                        break;
-                                    default:
-                                        <span class="badge bg-secondary">@item.Severity</span>
-                                        break;
-                                }
-                            </td>
-                            <td>@item.LastStateChangedAt.ToString("MM-dd HH:mm")</td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-outline-primary">详情</a>
-                                    @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)
-                                    {
-                                        <button type="button"
-                                                class="btn btn-outline-success js-manual-apply-action"
-                                                data-cabinet-group-id="@item.CabinetGroupId"
-                                                data-sub-code="@item.SubCode">
-                                            手动申领
-                                        </button>
-                                    }
+                        <div class="priority-item is-severe">
+                            <div class="priority-item-main">
+                                <div class="priority-item-title">
+                                    <span class="priority-chip">货架组 @item.CabinetGroupId</span>
+                                    <code>@item.SubCode</code>
                                 </div>
-                            </td>
-                        </tr>
+                                <div class="priority-item-meta">
+                                    <span class="meta-block">库存 <strong>@item.CurrentTotal</strong></span>
+                                    <span class="meta-block">变更 @item.LastStateChangedAt.ToString("MM-dd HH:mm")</span>
+                                    @switch (item.LifecycleState)
+                                    {
+                                        case LifecycleState.WarningPendingApply:
+                                            <span class="badge bg-warning text-dark">预警待申领</span>
+                                            break;
+                                        case LifecycleState.WaitingReplenish:
+                                            <span class="badge bg-info">等待补货</span>
+                                            break;
+                                        case LifecycleState.Replenished:
+                                            <span class="badge bg-primary">已补货</span>
+                                            break;
+                                        case LifecycleState.ApplyFailed:
+                                            <span class="badge bg-danger">申领失败</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-secondary">@item.LifecycleState</span>
+                                            break;
+                                    }
+                                    <span class="badge bg-danger">严重缺货</span>
+                                </div>
+                            </div>
+                            <div class="priority-item-actions">
+                                @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary js-manual-apply-action"
+                                            data-cabinet-group-id="@item.CabinetGroupId"
+                                            data-sub-code="@item.SubCode">
+                                        立即申领
+                                    </button>
+                                }
+                                <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-sm btn-outline-secondary">详情</a>
+                            </div>
+                        </div>
                     }
-                </tbody>
-            </table>
+                }
+                else
+                {
+                    <div class="priority-empty">当前无严重缺货项</div>
+                }
+            </div>
         </div>
 
-        @if (!Model.Any())
-        {
-            <div class="text-center text-muted py-4">
-                <i class="bi bi-check-circle" style="font-size: 3rem;"></i>
-                <p class="mt-2">太棒了！当前没有预警或缺货项目</p>
+        <div class="priority-section priority-warning mt-3">
+            <div class="priority-section-header">
+                <div>
+                    <h6 class="mb-1"><i class="bi bi-exclamation-triangle me-1"></i>二级优先：预警跟进</h6>
+                    <small class="text-muted">建议尽快推进申领与补货，避免升级为紧急</small>
+                </div>
+                <span class="badge bg-warning text-dark">@warningItems.Count 项</span>
             </div>
-        }
+            <div class="priority-section-body">
+                @if (warningItems.Any())
+                {
+                    @foreach (var item in warningItems)
+                    {
+                        <div class="priority-item is-warning">
+                            <div class="priority-item-main">
+                                <div class="priority-item-title">
+                                    <span class="priority-chip">货架组 @item.CabinetGroupId</span>
+                                    <code>@item.SubCode</code>
+                                </div>
+                                <div class="priority-item-meta">
+                                    <span class="meta-block">库存 <strong>@item.CurrentTotal</strong></span>
+                                    <span class="meta-block">变更 @item.LastStateChangedAt.ToString("MM-dd HH:mm")</span>
+                                    @switch (item.LifecycleState)
+                                    {
+                                        case LifecycleState.WarningPendingApply:
+                                            <span class="badge bg-warning text-dark">预警待申领</span>
+                                            break;
+                                        case LifecycleState.WaitingReplenish:
+                                            <span class="badge bg-info">等待补货</span>
+                                            break;
+                                        case LifecycleState.Replenished:
+                                            <span class="badge bg-primary">已补货</span>
+                                            break;
+                                        case LifecycleState.ApplyFailed:
+                                            <span class="badge bg-danger">申领失败</span>
+                                            break;
+                                        case LifecycleState.Normal:
+                                            <span class="badge bg-success">正常</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-secondary">@item.LifecycleState</span>
+                                            break;
+                                    }
+                                    @switch (item.Severity)
+                                    {
+                                        case Severity.Warning:
+                                            <span class="badge bg-warning text-dark">预警</span>
+                                            break;
+                                        case Severity.SevereShortage:
+                                            <span class="badge bg-danger">严重缺货</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-secondary">@item.Severity</span>
+                                            break;
+                                    }
+                                </div>
+                            </div>
+                            <div class="priority-item-actions">
+                                @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary js-manual-apply-action"
+                                            data-cabinet-group-id="@item.CabinetGroupId"
+                                            data-sub-code="@item.SubCode">
+                                        发起申领
+                                    </button>
+                                }
+                                <a asp-action="Details" asp-route-cabinetGroupId="@item.CabinetGroupId" asp-route-subCode="@item.SubCode" class="btn btn-sm btn-outline-secondary">详情</a>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="priority-empty">太棒了！当前没有预警项目</div>
+                }
+            </div>
+        </div>
     </div>
+
+    <aside class="alert-center-side">
+        <div class="card ui-panel-card mb-3">
+            <div class="card-header">
+                <strong>处置概览</strong>
+            </div>
+            <div class="card-body">
+                <div class="side-kpi-grid">
+                    <div class="side-kpi-item">
+                        <span class="side-kpi-label">待处理总数</span>
+                        <span class="side-kpi-value text-danger">@orderedItems.Count</span>
+                    </div>
+                    <div class="side-kpi-item">
+                        <span class="side-kpi-label">待申领/失败</span>
+                        <span class="side-kpi-value text-warning">@pendingApplyCount</span>
+                    </div>
+                    <div class="side-kpi-item">
+                        <span class="side-kpi-label">等待补货</span>
+                        <span class="side-kpi-value">@waitingReplenishCount</span>
+                    </div>
+                    <div class="side-kpi-item">
+                        <span class="side-kpi-label">紧急占比</span>
+                        <span class="side-kpi-value">@(orderedItems.Count == 0 ? 0 : (int)Math.Round((double)severeItems.Count * 100 / orderedItems.Count))%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card ui-panel-card">
+            <div class="card-header">
+                <strong>处置时间线</strong>
+            </div>
+            <div class="card-body">
+                @if (timelineItems.Any())
+                {
+                    <ol class="alert-timeline">
+                        @foreach (var item in timelineItems)
+                        {
+                            <li class="alert-timeline-item @(item.Severity == Severity.SevereShortage ? "is-severe" : "is-warning")">
+                                <div class="alert-timeline-dot"></div>
+                                <div class="alert-timeline-content">
+                                    <div class="alert-timeline-time">@item.LastStateChangedAt.ToString("MM-dd HH:mm")</div>
+                                    <div class="alert-timeline-title">货架组 @item.CabinetGroupId · <code>@item.SubCode</code></div>
+                                    <div class="alert-timeline-meta">
+                                        <span>库存 @item.CurrentTotal</span>
+                                        @if (item.Severity == Severity.SevereShortage)
+                                        {
+                                            <span class="badge bg-danger">严重缺货</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">预警</span>
+                                        }
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+                else
+                {
+                    <div class="text-muted text-center py-3">暂无时间线数据</div>
+                }
+            </div>
+        </div>
+    </aside>
 </div>

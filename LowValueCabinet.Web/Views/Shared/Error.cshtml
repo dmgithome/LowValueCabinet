@@ -1,25 +1,25 @@
 ﻿@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "系统错误";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="page-header">
+    <h1 class="page-title">系统错误</h1>
+    <p class="page-subtitle">请求处理失败，请稍后重试或联系管理员。</p>
+</div>
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
+<div class="error-state">
+    <h5 class="mb-2">发生异常</h5>
+    <p class="mb-3">当前请求未能正常完成。</p>
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="mb-2">
+            <strong>Request ID：</strong>
+            <code>@Model.RequestId</code>
+        </p>
+    }
+
+    <p class="mb-1"><strong>开发提示：</strong></p>
+    <p class="mb-0">仅在本地调试时启用 <strong>Development</strong> 环境，生产环境不应显示详细异常信息。</p>
+</div>
