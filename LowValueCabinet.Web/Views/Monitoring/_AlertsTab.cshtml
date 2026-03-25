@@ -1,7 +1,7 @@
-@model IEnumerable<LowValueCabinet.Domain.Entities.Monitoring.MonitoringItem>
+@model LowValueCabinet.Web.Models.MonitoringViewModel
 @using LowValueCabinet.Domain.Enums
 @{
-    var orderedItems = Model.OrderByDescending(m => m.Severity).ThenBy(m => m.LastStateChangedAt).ToList();
+    var orderedItems = Model.AlertItems.OrderByDescending(m => m.Severity).ThenBy(m => m.LastStateChangedAt).ToList();
     var severeItems = orderedItems.Where(m => m.Severity == Severity.SevereShortage).ToList();
     var warningItems = orderedItems.Where(m => m.Severity != Severity.SevereShortage).ToList();
     var timelineItems = orderedItems.OrderByDescending(m => m.LastStateChangedAt).Take(8).ToList();
@@ -25,6 +25,7 @@
                 {
                     @foreach (var item in severeItems)
                     {
+                        var failureReason = Model.GetLatestFailureReason(item.Id);
                         <div class="priority-item is-severe">
                             <div class="priority-item-main">
                                 <div class="priority-item-title">
@@ -54,6 +55,10 @@
                                     }
                                     <span class="badge bg-danger">严重缺货</span>
                                 </div>
+                                @if (item.LifecycleState == LifecycleState.ApplyFailed && !string.IsNullOrWhiteSpace(failureReason))
+                                {
+                                    <div class="text-danger small mt-2">失败原因：@failureReason</div>
+                                }
                             </div>
                             <div class="priority-item-actions">
                                 @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)
@@ -90,6 +95,7 @@
                 {
                     @foreach (var item in warningItems)
                     {
+                        var failureReason = Model.GetLatestFailureReason(item.Id);
                         <div class="priority-item is-warning">
                             <div class="priority-item-main">
                                 <div class="priority-item-title">
@@ -133,6 +139,10 @@
                                             break;
                                     }
                                 </div>
+                                @if (item.LifecycleState == LifecycleState.ApplyFailed && !string.IsNullOrWhiteSpace(failureReason))
+                                {
+                                    <div class="text-danger small mt-2">失败原因：@failureReason</div>
+                                }
                             </div>
                             <div class="priority-item-actions">
                                 @if (item.LifecycleState == LifecycleState.WarningPendingApply || item.LifecycleState == LifecycleState.ApplyFailed)

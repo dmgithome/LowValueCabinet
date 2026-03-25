@@ -95,6 +95,14 @@ public class AutoApplyWorker : BackgroundService
             _logger.LogInformation(
                 "自动申领执行完成：成功 {SuccessCount}，失败 {FailedCount}，跳过 {SkippedCount}",
                 data?.SuccessCount ?? 0, data?.FailedCount ?? 0, data?.SkippedCount ?? 0);
+
+            if (data?.Errors.Count > 0)
+            {
+                foreach (var error in data.Errors.Where(error => !string.IsNullOrWhiteSpace(error)))
+                {
+                    _logger.LogWarning("自动申领执行明细: {Error}", error);
+                }
+            }
         }
         else
         {

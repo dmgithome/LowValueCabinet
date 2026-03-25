@@ -4,6 +4,7 @@
     ViewData["Title"] = "监控详情";
     var strategy = ViewBag.Strategy as LowValueCabinet.Domain.Entities.Monitoring.MonitoringStrategy;
     var logs = ViewBag.Logs as IEnumerable<LowValueCabinet.Domain.Entities.Monitoring.MonitoringStateLog>;
+    var latestFailureReason = ViewBag.LatestFailureReason as string;
 }
 
 <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -94,6 +95,12 @@
                     {
                         <dt class="col-sm-4">最后补货时间</dt>
                         <dd class="col-sm-8">@Model.LastReplenishedAt?.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+                    }
+
+                    @if (Model.LifecycleState == LifecycleState.ApplyFailed && !string.IsNullOrWhiteSpace(latestFailureReason))
+                    {
+                        <dt class="col-sm-4">最近失败原因</dt>
+                        <dd class="col-sm-8 text-danger">@latestFailureReason</dd>
                     }
                 </dl>
             </div>

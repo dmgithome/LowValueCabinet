@@ -144,6 +144,24 @@
                                                 <i class="bi bi-lightbulb-off"></i>
                                             </button>
                                         </form>
+                                        <form method="post" asp-action="SetCabinetScreen" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <input type="hidden" name="screenPage" value="0" />
+                                            <input type="hidden" name="returnToIndex" value="true" />
+                                            <button type="submit" class="btn btn-outline-primary" title="整柜切到常规显示界面">
+                                                常规屏
+                                            </button>
+                                        </form>
+                                        <form method="post" asp-action="SetCabinetScreen" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="cabinetId" value="@cabinet.Id" />
+                                            <input type="hidden" name="screenPage" value="1" />
+                                            <input type="hidden" name="returnToIndex" value="true" />
+                                            <button type="submit" class="btn btn-outline-info" title="整柜切到参数显示界面">
+                                                参数屏
+                                            </button>
+                                        </form>
                                         <form method="post" asp-action="ResendWeightBinding" class="d-inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="cabinetId" value="@cabinet.Id" />
@@ -176,5 +194,4 @@
         </div>
     </div>
 </div>
-
 

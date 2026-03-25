@@ -101,9 +101,10 @@ public class ApplyService : IApplyService
                 }
                 else
                 {
+                    var failureMessage = $"货架组 {cabinetGroupId} 申领单 {order.Code}: {submitResult.ErrorMessage ?? "提交失败"}";
                     result.FailedCount++;
                     result.FailedOrders.Add(order);
-                    result.Errors.Add(submitResult.ErrorMessage ?? "提交失败");
+                    result.Errors.Add(failureMessage);
                 }
             }
 
@@ -324,9 +325,10 @@ public class ApplyService : IApplyService
                 }
                 else
                 {
+                    var failureMessage = $"货架组 {cabinetGroupId} 申领单 {order.Code}: {submitResult.ErrorMessage ?? "提交失败"}";
                     result.FailedCount++;
                     result.FailedOrders.Add(order);
-                    result.Errors.Add(submitResult.ErrorMessage ?? "提交失败");
+                    result.Errors.Add(failureMessage);
                 }
             }
 

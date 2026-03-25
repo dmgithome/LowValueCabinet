@@ -105,6 +105,38 @@ public class WeightInfoCommand
 }
 
 /// <summary>
+/// 显示画面切换命令
+/// </summary>
+public class ScreenSwitchCommand
+{
+    /// <summary>
+    /// 消息类型
+    /// </summary>
+    [JsonPropertyName("msgType")]
+    public string MsgType { get; set; } = "setWeightInfo";
+
+    /// <summary>
+    /// 货柜 MAC 地址
+    /// </summary>
+    [JsonPropertyName("cabinetMac")]
+    public string? CabinetMac { get; set; }
+
+    /// <summary>
+    /// 传感器 ID（整柜切换时固定 broadcast）
+    /// </summary>
+    [JsonPropertyName("sensorid")]
+    public string? SensorId { get; set; }
+
+    /// <summary>
+    /// 显示页面
+    /// 0=常规显示界面，1=参数显示界面
+    /// </summary>
+    [JsonPropertyName("page")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public int Page { get; set; }
+}
+
+/// <summary>
 /// 背光控制命令
 /// </summary>
 public class BackLightCommand

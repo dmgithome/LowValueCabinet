@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LowValueCabinet.Application.Interfaces;
 using LowValueCabinet.Domain.Common;
+using LowValueCabinet.Domain.Entities.Inventory;
 using LowValueCabinet.Domain.Entities.Settings;
 using LowValueCabinet.Infrastructure.Data;
 using LowValueCabinet.Infrastructure.Services;
@@ -114,6 +115,77 @@ public class DeviceControlCommandSerializationTests
         Assert.Equal("broadcast", payload2.GetProperty("sensorid").GetString());
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task SetCabinetScreenAsync_UsesBroadcastSensorId_AndAlwaysIncludesPage(int screenPage)
+    {
+        using var context = CreateDbContext();
+        var mqttService = new FakeMqttService();
+        var cabinet = await SeedCabinetAsync(context, "80:64:6F:B1:16:81");
+
+        var service = CreateService(context, mqttService);
+
+        var result = await service.SetCabinetScreenAsync(cabinet.Id, screenPage);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(mqttService.PublishedMessages);
+
+        var message = mqttService.PublishedMessages[0];
+        Assert.Equal($"meshMsg/to/{cabinet.SdCode}", message.Topic);
+
+        using var doc = JsonDocument.Parse(message.Payload);
+        var root = doc.RootElement;
+        Assert.Equal("setWeightInfo", root.GetProperty("msgType").GetString());
+        Assert.Equal(cabinet.SdCode, root.GetProperty("cabinetMac").GetString());
+        Assert.Equal("broadcast", root.GetProperty("sensorid").GetString());
+        Assert.Equal(screenPage, root.GetProperty("page").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task SetWeightScreenAsync_UsesSensorId_AndPersistsShowScreen(int screenPage)
+    {
+        using var context = CreateDbContext();
+        var mqttService = new FakeMqttService();
+        var cabinet = await SeedCabinetAsync(context, "80:64:6F:B1:16:81");
+        var weight = new Weight
+        {
+            CabinetId = cabinet.Id,
+            Name = "A1-01",
+            SensorId = "AA:BB:CC:DD:EE:FF",
+            ShowScreen = 1 - screenPage
+        };
+
+        context.Weights.Add(weight);
+        await context.SaveChangesAsync();
+
+        var service = CreateService(context, mqttService);
+
+        var result = await service.SetWeightScreenAsync(weight.Id, screenPage);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, mqttService.PublishedMessages.Count);
+
+        Assert.Equal($"weightInfoValue/{cabinet.SdCode}", mqttService.PublishedMessages[0].Topic);
+        Assert.Equal($"meshMsg/to/{cabinet.SdCode}", mqttService.PublishedMessages[1].Topic);
+
+        foreach (var message in mqttService.PublishedMessages)
+        {
+            using var doc = JsonDocument.Parse(message.Payload);
+            var root = doc.RootElement;
+            Assert.Equal("setWeightInfo", root.GetProperty("msgType").GetString());
+            Assert.Equal(cabinet.SdCode, root.GetProperty("cabinetMac").GetString());
+            Assert.Equal(weight.SensorId, root.GetProperty("sensorid").GetString());
+            Assert.Equal(screenPage, root.GetProperty("page").GetInt32());
+        }
+
+        var updatedWeight = await context.Weights.FindAsync(weight.Id);
+        Assert.NotNull(updatedWeight);
+        Assert.Equal(screenPage, updatedWeight!.ShowScreen);
+    }
+
     private static DeviceControlService CreateService(AppDbContext context, FakeMqttService mqttService)
     {
         return new DeviceControlService(
@@ -135,6 +207,29 @@ public class DeviceControlCommandSerializationTests
         context.Database.OpenConnection();
         context.Database.EnsureCreated();
         return context;
+    }
+
+    private static async Task<Cabinet> SeedCabinetAsync(AppDbContext context, string cabinetMac)
+    {
+        var group = new CabinetGroup
+        {
+            Name = "测试货架组",
+            IsActive = true
+        };
+        context.CabinetGroups.Add(group);
+        await context.SaveChangesAsync();
+
+        var cabinet = new Cabinet
+        {
+            CabinetGroupId = group.Id,
+            Name = "测试货柜",
+            SdCode = cabinetMac,
+            BroadcastMac = "FF:EE:DD:CC:BB:AA"
+        };
+        context.Cabinets.Add(cabinet);
+        await context.SaveChangesAsync();
+
+        return cabinet;
     }
 
     private sealed record PublishedMessage(string Topic, string Payload);

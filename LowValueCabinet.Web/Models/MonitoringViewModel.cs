@@ -47,6 +47,11 @@ public class MonitoringViewModel
     public AutoApplySettingsViewModel AutoApplySetting { get; set; } = new();
 
     /// <summary>
+    /// 最近一次申领失败原因（按监控项 ID 聚合）
+    /// </summary>
+    public Dictionary<Guid, string> LatestFailureReasonsByItemId { get; set; } = new();
+
+    /// <summary>
     /// 自动申领最后执行时间（展示）
     /// </summary>
     public string AutoApplyLastExecuteTimeDisplay =>
@@ -78,6 +83,13 @@ public class MonitoringViewModel
     /// 货架组选项
     /// </summary>
     public IEnumerable<CabinetGroupOption> CabinetGroups { get; set; } = new List<CabinetGroupOption>();
+
+    public string? GetLatestFailureReason(Guid monitoringItemId)
+    {
+        return LatestFailureReasonsByItemId.TryGetValue(monitoringItemId, out var reason)
+            ? reason
+            : null;
+    }
 }
 
 /// <summary>

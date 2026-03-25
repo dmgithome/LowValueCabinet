@@ -15,6 +15,7 @@
                         <th>货架组</th>
                         <th>申领方式</th>
                         <th>状态</th>
+                        <th>失败原因</th>
                         <th>商品数</th>
                         <th>申领时间</th>
                         <th>SPD单号</th>
@@ -37,11 +38,11 @@
                             <td>
                                 @if (order.ApplyType == 1)
                                 {
-                                    <span class="badge bg-info">自动</span>
+                                    <span class="badge bg-secondary">手动</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary">手动</span>
+                                    <span class="badge bg-info">自动</span>
                                 }
                             </td>
                             <td>
@@ -56,6 +57,16 @@
                                     case ApplyOrderState.Failed:
                                         <span class="badge bg-danger">失败</span>
                                         break;
+                                }
+                            </td>
+                            <td>
+                                @if (order.State == ApplyOrderState.Failed && !string.IsNullOrWhiteSpace(order.FailReason))
+                                {
+                                    <span class="text-danger small">@order.FailReason</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
                                 }
                             </td>
                             <td>@order.Items.Count</td>

@@ -85,6 +85,25 @@
                         <input type="hidden" name="cabinetId" value="@Model.Id" />
                         <button type="submit" class="btn btn-danger">重启</button>
                     </form>
+
+                    <div class="border-top mt-3 pt-3">
+                        <div class="small text-muted mb-2">整柜切换显示画面</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="post" asp-action="SetCabinetScreen" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                <input type="hidden" name="screenPage" value="0" />
+                                <button type="submit" class="btn btn-outline-primary">常规显示界面</button>
+                            </form>
+                            <form method="post" asp-action="SetCabinetScreen" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                <input type="hidden" name="screenPage" value="1" />
+                                <button type="submit" class="btn btn-outline-info">参数显示界面</button>
+                            </form>
+                        </div>
+                        <div class="form-text mt-2">这两个按钮会让当前货柜下的所有小屏一起切换画面。</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -105,12 +124,14 @@
                                     <th>商品编码</th>
                                     <th>当前数量</th>
                                     <th>状态</th>
+                                    <th>当前画面</th>
                                     <th>操作</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var weight in Model.Weights.OrderBy(w => w.Name))
                                 {
+                                    var isSettingScreen = weight.ShowScreen == 1;
                                     <tr>
                                         <td>@weight.Name</td>
                                         <td><code>@weight.SensorId</code></td>
@@ -131,13 +152,39 @@
                                             }
                                         </td>
                                         <td>
-                                            <form method="post" asp-action="RebootWeight" class="d-inline"
-                                                  onsubmit="return confirm('确定要重启此货位吗？');">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="cabinetId" value="@Model.Id" />
-                                                <input type="hidden" name="weightId" value="@weight.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">重启</button>
-                                            </form>
+                                            @if (isSettingScreen)
+                                            {
+                                                <span class="badge bg-info text-dark">参数显示界面</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-primary">常规显示界面</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                <form method="post" asp-action="SetWeightScreen" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                                    <input type="hidden" name="weightId" value="@weight.Id" />
+                                                    <input type="hidden" name="screenPage" value="0" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">常规界面</button>
+                                                </form>
+                                                <form method="post" asp-action="SetWeightScreen" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                                    <input type="hidden" name="weightId" value="@weight.Id" />
+                                                    <input type="hidden" name="screenPage" value="1" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-info">参数界面</button>
+                                                </form>
+                                                <form method="post" asp-action="RebootWeight" class="d-inline"
+                                                      onsubmit="return confirm('确定要重启此货位吗？');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="cabinetId" value="@Model.Id" />
+                                                    <input type="hidden" name="weightId" value="@weight.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">重启</button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 }

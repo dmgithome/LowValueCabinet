@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using LowValueCabinet.Application.Common;
 using LowValueCabinet.Application.Interfaces;
 using LowValueCabinet.Domain.Common;
@@ -19,6 +20,7 @@ namespace LowValueCabinet.Infrastructure.Services;
 /// </summary>
 public class SpdService : ISpdService
 {
+    private static readonly JsonSerializerOptions SpdRequestJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly AppDbContext _context;
     private readonly ILogger<SpdService> _logger;
     private readonly SpdOptions _options;
@@ -86,53 +88,59 @@ public class SpdService : ISpdService
         return !string.IsNullOrEmpty(url) ? url : _options.UnbindRepositoryUrl;
     }
 
+    private static int? GetInt(JsonObject obj, string key)
+    {
+        if (obj[key] is not JsonValue value)
+            return null;
+
+        if (value.TryGetValue<int>(out var intValue))
+            return intValue;
+
+        if (value.TryGetValue<long>(out var longValue))
+            return (int)longValue;
+
+        if (value.TryGetValue<string>(out var stringValue) && int.TryParse(stringValue, out var parsed))
+            return parsed;
+
+        return null;
+    }
+
+    private static bool? GetBool(JsonObject obj, string key)
+    {
+        if (obj[key] is not JsonValue value)
+            return null;
+
+        if (value.TryGetValue<bool>(out var boolValue))
+            return boolValue;
+
+        if (value.TryGetValue<string>(out var stringValue) && bool.TryParse(stringValue, out var parsed))
+            return parsed;
+
+        return null;
+    }
+
+    private static string? GetString(JsonObject obj, string key)
+    {
+        if (obj[key] is not JsonValue value)
+            return null;
+
+        if (value.TryGetValue<string>(out var stringValue))
+            return string.IsNullOrWhiteSpace(stringValue) ? null : stringValue.Trim();
+
+        var raw = value.ToString();
+        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+    }
+
+    private static string? GetNestedString(JsonObject obj, string key, string nestedKey)
+    {
+        return obj[key] is JsonObject nested ? GetString(nested, nestedKey) : null;
+    }
+
     private static bool IsSpdSuccess(JsonObject? obj, out string? message)
     {
         message = null;
         if (obj == null)
             return false;
-
-        static int? GetInt(JsonObject o, string key)
-        {
-            if (o[key] is not JsonValue v)
-                return null;
-
-            if (v.TryGetValue<int>(out var i))
-                return i;
-
-            if (v.TryGetValue<long>(out var l))
-                return (int)l;
-
-            if (v.TryGetValue<string>(out var s) && int.TryParse(s, out var parsed))
-                return parsed;
-
-            return null;
-        }
-
-        static bool? GetBool(JsonObject o, string key)
-        {
-            if (o[key] is not JsonValue v)
-                return null;
-
-            if (v.TryGetValue<bool>(out var b))
-                return b;
-
-            if (v.TryGetValue<string>(out var s) && bool.TryParse(s, out var parsed))
-                return parsed;
-
-            return null;
-        }
-
-        static string? GetString(JsonObject o, string key)
-        {
-            if (o[key] is not JsonValue v)
-                return null;
-
-            if (v.TryGetValue<string>(out var s))
-                return s;
-
-            return v.ToString();
-        }
 
         // message candidates
         message = GetString(obj, "message")
@@ -151,14 +159,13 @@ public class SpdService : ISpdService
         return false;
     }
 
-    private static async Task<JsonObject?> ReadJsonObjectSafeAsync(HttpResponseMessage response)
+    private static JsonObject? ParseJsonObjectSafe(string? content)
     {
+        if (string.IsNullOrWhiteSpace(content))
+            return null;
+
         try
         {
-            var content = await response.Content.ReadAsStringAsync();
-            if (string.IsNullOrWhiteSpace(content))
-                return null;
-
             var node = JsonNode.Parse(content);
             return node as JsonObject;
         }
@@ -166,6 +173,60 @@ public class SpdService : ISpdService
         {
             return null;
         }
+    }
+
+    private static async Task<JsonObject?> ReadJsonObjectSafeAsync(HttpResponseMessage response)
+    {
+        var content = await response.Content.ReadAsStringAsync();
+        return ParseJsonObjectSafe(content);
+    }
+
+    private static string? TryGetSubmitOrderNo(JsonObject obj)
+    {
+        return GetString(obj, "spdOrderNo")
+               ?? GetNestedString(obj, "data", "spdOrderNo")
+               ?? GetNestedString(obj, "resultOBJ", "spdOrderNo")
+               ?? GetString(obj, "orderNo")
+               ?? GetNestedString(obj, "data", "orderNo")
+               ?? GetNestedString(obj, "resultOBJ", "orderNo")
+               ?? GetString(obj, "data")
+               ?? GetString(obj, "resultOBJ");
+    }
+
+    private static string BuildSubmitOrderFailureMessage(
+        HttpResponseMessage response,
+        string? spdMessage,
+        string? content)
+    {
+        if (!string.IsNullOrWhiteSpace(spdMessage))
+            return spdMessage;
+
+        var bodySummary = ToSingleLine(content, 200);
+        if (string.IsNullOrWhiteSpace(bodySummary))
+        {
+            return response.IsSuccessStatusCode
+                ? "SPD 返回失败"
+                : $"SPD 返回失败，HTTP {(int)response.StatusCode}";
+        }
+
+        return response.IsSuccessStatusCode
+            ? $"SPD 返回失败，响应内容：{bodySummary}"
+            : $"SPD 返回失败，HTTP {(int)response.StatusCode}，响应内容：{bodySummary}";
+    }
+
+    private static string? ToSingleLine(string? content, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return null;
+
+        var flattened = string.Join(" ", content
+            .Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            .Trim();
+
+        if (flattened.Length <= maxLength)
+            return flattened;
+
+        return $"{flattened[..maxLength]}...";
     }
 
     /// <summary>
@@ -505,6 +566,16 @@ public class SpdService : ISpdService
                 return Result.Failure<string>("申领单明细为空，无法提交");
             }
 
+            var invalidRequestItems = itemList
+                .Where(i => string.IsNullOrWhiteSpace(i.SubCode) || i.Quantity <= 0)
+                .Select(i => $"{(string.IsNullOrWhiteSpace(i.SubCode) ? "(空商品编码)" : i.SubCode)}: {(string.IsNullOrWhiteSpace(i.SubCode) ? "商品编码为空" : "申领数量必须大于 0")}")
+                .ToList();
+
+            if (invalidRequestItems.Any())
+            {
+                return Result.Failure<string>($"申领数据不合法: {string.Join("; ", invalidRequestItems)}");
+            }
+
             var subCodes = itemList
                 .Select(i => i.SubCode)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
@@ -515,52 +586,122 @@ public class SpdService : ISpdService
                 .Where(g => subCodes.Contains(g.SubCode))
                 .ToDictionaryAsync(g => g.SubCode);
 
-            var invalidItems = itemList
-                .Where(i => !goodsMap.ContainsKey(i.SubCode) || goodsMap[i.SubCode].SpsId <= 0)
-                .ToList();
-
-            if (invalidItems.Any())
+            var invalidGoodsMessages = new List<string>();
+            foreach (var item in itemList)
             {
-                var invalidSubCodes = string.Join(", ", invalidItems.Select(i => i.SubCode));
-                return Result.Failure<string>($"申领商品缺少 SpsId 或不存在: {invalidSubCodes}");
+                if (!goodsMap.TryGetValue(item.SubCode, out var goods))
+                {
+                    invalidGoodsMessages.Add($"{item.SubCode}: 商品字典不存在");
+                    continue;
+                }
+
+                var missingFields = new List<string>();
+                if (!goods.SpmId.HasValue || goods.SpmId.Value <= 0)
+                {
+                    missingFields.Add("SpmId");
+                }
+
+                if (goods.SpsId <= 0)
+                {
+                    missingFields.Add("SpsId");
+                }
+
+                if (!goods.HospId.HasValue || goods.HospId.Value <= 0)
+                {
+                    missingFields.Add("HospId");
+                }
+
+                if (missingFields.Any())
+                {
+                    invalidGoodsMessages.Add($"{item.SubCode}: 缺少 {string.Join("/", missingFields)}");
+                }
             }
 
-            var request = new SpdApplyOrderRequest
+            if (invalidGoodsMessages.Any())
             {
-                OrderNo = order.Code,
-                CabinetGroupId = order.CabinetGroupId,
-                ApplyTime = order.CreatedAt,
-                Items = itemList.Select(i => new SpdApplyItemRequest
+                return Result.Failure<string>($"申领商品信息不完整: {string.Join("; ", invalidGoodsMessages)}");
+            }
+
+            var request = new LegacySpdApplyOrderRequest
+            {
+                Id = null,
+                Code = null,
+                DepId = null,
+                RpId = order.RepositoryId,
+                ApplyType = 1,
+                Comment = string.Empty,
+                IsSubmit = true,
+                DateTime = default,
+                RepositoryName = null,
+                Num = 0,
+                Finished = false,
+                CabinetGroupId = 0,
+                GName = null,
+                SuppliesList = itemList.Select(i =>
                 {
-                    SubCode = i.SubCode,
-                    GoodsName = i.GoodsName,
-                    Spec = goodsMap[i.SubCode].Spec,
-                    NeedNumber = i.Quantity,
-                    SpsId = goodsMap[i.SubCode].SpsId
+                    var goods = goodsMap[i.SubCode];
+                    return new LegacySpdApplyItemRequest
+                    {
+                        Id = null,
+                        SpmId = goods.SpmId!.Value,
+                        SppId = null,
+                        SpsId = goods.SpsId,
+                        SpoId = null,
+                        Comment = null,
+                        Num = i.Quantity,
+                        HospId = goods.HospId,
+                        IsSubmit = false,
+                        AlarmState = null,
+                        AlarmTime = null,
+                        ApplyState = null,
+                        DateTime = default,
+                        WeightId = 0,
+                        GoodsName = goods.Name,
+                        RpId = 0,
+                        RepositoryName = null,
+                        Location = null,
+                        ApplicationFormId = null,
+                        SubCode = i.SubCode,
+                        CanApply = true,
+                        Remark = null,
+                        CabinetGroupId = 0
+                    };
                 }).ToList()
             };
 
-            _logger.LogInformation("提交申领单到 SPD: {Url}, OrderNo={OrderNo}", submitOrderUrl, order.Code);
-            var response = await _httpClient.PostAsJsonAsync(submitOrderUrl, request);
-            response.EnsureSuccessStatusCode();
+            var requestJson = JsonSerializer.Serialize(request, SpdRequestJsonOptions);
 
+            _logger.LogInformation(
+                "提交申领单到 SPD: {Url}, OrderNo={OrderNo}, Request={Request}",
+                submitOrderUrl,
+                order.Code,
+                requestJson);
+
+            var response = await _httpClient.PostAsJsonAsync(submitOrderUrl, request, SpdRequestJsonOptions);
             var content = await response.Content.ReadAsStringAsync();
-            var spdResponse = JsonSerializer.Deserialize<SpdSubmitOrderResponse>(content, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var responseObject = ParseJsonObjectSafe(content);
 
-            if (spdResponse == null || !spdResponse.Success)
+            string? spdMessage = null;
+            if (responseObject != null && IsSpdSuccess(responseObject, out spdMessage))
             {
-                var errorMsg = spdResponse?.Message ?? "SPD 返回失败";
-                _logger.LogWarning("申领单提交失败: {Error}", errorMsg);
-                return Result.Failure<string>(errorMsg);
+                var spdOrderNo = TryGetSubmitOrderNo(responseObject) ?? order.Code;
+                _logger.LogInformation(
+                    "申领单提交成功: OrderNo={OrderNo}, SpdOrderNo={SpdOrderNo}, StatusCode={StatusCode}",
+                    order.Code,
+                    spdOrderNo,
+                    (int)response.StatusCode);
+
+                return Result.Success(spdOrderNo);
             }
 
-            _logger.LogInformation("申领单提交成功: OrderNo={OrderNo}, SpdOrderNo={SpdOrderNo}",
-                order.Code, spdResponse.SpdOrderNo);
+            var errorMessage = BuildSubmitOrderFailureMessage(response, spdMessage, content);
+            _logger.LogWarning(
+                "申领单提交失败: OrderNo={OrderNo}, StatusCode={StatusCode}, Response={Response}",
+                order.Code,
+                (int)response.StatusCode,
+                ToSingleLine(content, 500));
 
-            return Result.Success(spdResponse.SpdOrderNo ?? order.Code);
+            return Result.Failure<string>(errorMessage);
         }
         catch (Exception ex)
         {
@@ -774,26 +915,119 @@ internal class SpdGoodsItem
     public bool? IsEnabled { get; set; }
 }
 
-internal class SpdApplyOrderRequest
+internal class LegacySpdApplyOrderRequest
 {
-    public string? OrderNo { get; set; }
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+
+    [JsonPropertyName("code")]
+    public string? Code { get; set; }
+
+    [JsonPropertyName("depid")]
+    public int? DepId { get; set; }
+
+    [JsonPropertyName("rpId")]
+    public int RpId { get; set; }
+
+    [JsonPropertyName("applyType")]
+    public int ApplyType { get; set; }
+
+    [JsonPropertyName("comment")]
+    public string? Comment { get; set; }
+
+    [JsonPropertyName("isSubmit")]
+    public bool IsSubmit { get; set; }
+
+    [JsonPropertyName("datetime")]
+    public DateTime DateTime { get; set; }
+
+    [JsonPropertyName("repositoryName")]
+    public string? RepositoryName { get; set; }
+
+    [JsonPropertyName("suppliesList")]
+    public List<LegacySpdApplyItemRequest>? SuppliesList { get; set; }
+
+    [JsonPropertyName("num")]
+    public int Num { get; set; }
+
+    [JsonPropertyName("finished")]
+    public bool Finished { get; set; }
+
+    [JsonPropertyName("cabinetgroupId")]
     public int CabinetGroupId { get; set; }
-    public DateTime ApplyTime { get; set; }
-    public List<SpdApplyItemRequest>? Items { get; set; }
+
+    [JsonPropertyName("gName")]
+    public string? GName { get; set; }
 }
 
-internal class SpdApplyItemRequest
+internal class LegacySpdApplyItemRequest
 {
-    public string? SubCode { get; set; }
-    public string? GoodsName { get; set; }
-    public string? Spec { get; set; }
-    public int NeedNumber { get; set; }
+    [JsonPropertyName("id")]
+    public string? Id { get; set; }
+
+    [JsonPropertyName("spmId")]
+    public long SpmId { get; set; }
+
+    [JsonPropertyName("sppId")]
+    public string? SppId { get; set; }
+
+    [JsonPropertyName("spsId")]
     public long SpsId { get; set; }
-}
 
-internal class SpdSubmitOrderResponse
-{
-    public bool Success { get; set; }
-    public string? Message { get; set; }
-    public string? SpdOrderNo { get; set; }
+    [JsonPropertyName("spoId")]
+    public string? SpoId { get; set; }
+
+    [JsonPropertyName("comment")]
+    public string? Comment { get; set; }
+
+    [JsonPropertyName("num")]
+    public int Num { get; set; }
+
+    [JsonPropertyName("hospId")]
+    public int? HospId { get; set; }
+
+    [JsonPropertyName("isSubmit")]
+    public bool IsSubmit { get; set; }
+
+    [JsonPropertyName("alarmState")]
+    public string? AlarmState { get; set; }
+
+    [JsonPropertyName("alarmTime")]
+    public DateTime? AlarmTime { get; set; }
+
+    [JsonPropertyName("applyState")]
+    public string? ApplyState { get; set; }
+
+    [JsonPropertyName("datetime")]
+    public DateTime DateTime { get; set; }
+
+    [JsonPropertyName("weightId")]
+    public int WeightId { get; set; }
+
+    [JsonPropertyName("goodsName")]
+    public string? GoodsName { get; set; }
+
+    [JsonPropertyName("rpId")]
+    public int RpId { get; set; }
+
+    [JsonPropertyName("repositoryName")]
+    public string? RepositoryName { get; set; }
+
+    [JsonPropertyName("location")]
+    public string? Location { get; set; }
+
+    [JsonPropertyName("applicationformid")]
+    public string? ApplicationFormId { get; set; }
+
+    [JsonPropertyName("subCode")]
+    public string? SubCode { get; set; }
+
+    [JsonPropertyName("canApply")]
+    public bool CanApply { get; set; }
+
+    [JsonPropertyName("remark")]
+    public string? Remark { get; set; }
+
+    [JsonPropertyName("cabinetgroupId")]
+    public int CabinetGroupId { get; set; }
 }

@@ -1,5 +1,6 @@
 using LowValueCabinet.Application.Interfaces;
 using LowValueCabinet.Domain.Common;
+using LowValueCabinet.Domain.Entities.Monitoring;
 using LowValueCabinet.Domain.Entities.Settings;
 using LowValueCabinet.Domain.Enums;
 using LowValueCabinet.Infrastructure.Data;
@@ -8,6 +9,7 @@ using LowValueCabinet.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using System.Text.Json;
 
 namespace LowValueCabinet.Web.Controllers;
 
@@ -46,6 +48,7 @@ public class MonitoringController : Controller
         // 获取所有监控项
         var allItems = await _monitoringPoolService.GetActiveMonitoringItemsAsync();
         var itemsList = allItems.ToList();
+        var latestFailureReasonsByItemId = await BuildLatestFailureReasonMapAsync(itemsList);
 
         // 筛选
         var filteredItems = itemsList.AsEnumerable();
@@ -172,6 +175,7 @@ public class MonitoringController : Controller
                 LastExecuteTime = autoApplySetting.LastExecuteTime,
                 UpdatedAt = autoApplySetting.UpdatedAt
             },
+            LatestFailureReasonsByItemId = latestFailureReasonsByItemId,
             StrategyCabinetGroupId = strategyCabinetGroupId,
             ActiveTab = NormalizeTab(activeTab)
         };
@@ -189,10 +193,14 @@ public class MonitoringController : Controller
             return NotFound();
 
         var strategy = await _monitoringPoolService.GetStrategyAsync(cabinetGroupId, subCode);
-        var logs = await _stateMachineService.GetStateLogsAsync(item.Id, 20);
+        var logs = (await _stateMachineService.GetStateLogsAsync(item.Id, 20)).ToList();
 
         ViewBag.Strategy = strategy;
         ViewBag.Logs = logs;
+        ViewBag.LatestFailureReason = logs
+            .Where(log => log.NewState == LifecycleState.ApplyFailed)
+            .Select(ExtractFailureReason)
+            .FirstOrDefault(reason => !string.IsNullOrWhiteSpace(reason));
 
         return View(item);
     }
@@ -566,6 +574,97 @@ public class MonitoringController : Controller
         }
 
         return value.Trim();
+    }
+
+    private async Task<Dictionary<Guid, string>> BuildLatestFailureReasonMapAsync(
+        IEnumerable<MonitoringItem> monitoringItems)
+    {
+        var failedItemIds = monitoringItems
+            .Where(item => item.LifecycleState == LifecycleState.ApplyFailed)
+            .Select(item => item.Id)
+            .Distinct()
+            .ToList();
+
+        if (failedItemIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        var failureLogs = await _context.MonitoringStateLogs
+            .AsNoTracking()
+            .Where(log => failedItemIds.Contains(log.MonitoringItemId)
+                && log.NewState == LifecycleState.ApplyFailed)
+            .OrderByDescending(log => log.OccurredAt)
+            .ToListAsync();
+
+        return failureLogs
+            .GroupBy(log => log.MonitoringItemId)
+            .Select(group => new
+            {
+                MonitoringItemId = group.Key,
+                FailureReason = ExtractFailureReason(group.First())
+            })
+            .Where(item => !string.IsNullOrWhiteSpace(item.FailureReason))
+            .ToDictionary(item => item.MonitoringItemId, item => item.FailureReason!);
+    }
+
+    private static string? ExtractFailureReason(MonitoringStateLog log)
+    {
+        var reasonFromExtraData = TryGetFailureReasonFromExtraData(log.ExtraData);
+        if (!string.IsNullOrWhiteSpace(reasonFromExtraData))
+        {
+            return reasonFromExtraData;
+        }
+
+        if (string.IsNullOrWhiteSpace(log.Reason))
+        {
+            return null;
+        }
+
+        const string autoPrefix = "自动申领失败:";
+        const string manualPrefix = "手动申领失败:";
+
+        if (log.Reason.StartsWith(autoPrefix, StringComparison.Ordinal)
+            || log.Reason.StartsWith(manualPrefix, StringComparison.Ordinal))
+        {
+            var separatorIndex = log.Reason.IndexOf(':');
+            if (separatorIndex >= 0 && separatorIndex < log.Reason.Length - 1)
+            {
+                var detail = log.Reason[(separatorIndex + 1)..].Trim();
+                if (!string.IsNullOrWhiteSpace(detail))
+                {
+                    return detail;
+                }
+            }
+        }
+
+        return log.Reason.Trim();
+    }
+
+    private static string? TryGetFailureReasonFromExtraData(string? extraData)
+    {
+        if (string.IsNullOrWhiteSpace(extraData))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(extraData);
+            if (!document.RootElement.TryGetProperty("failureReason", out var failureReasonElement))
+            {
+                return null;
+            }
+
+            var failureReason = failureReasonElement.GetString();
+            return string.IsNullOrWhiteSpace(failureReason)
+                ? null
+                : failureReason.Trim();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string NormalizeTab(string? activeTab)

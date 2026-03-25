@@ -368,6 +368,92 @@ public class DeviceControlService : IDeviceControlService
     }
 
     // ========================================
+    // 显示画面切换
+    // ========================================
+
+    public async Task<Result> SetCabinetScreenAsync(int cabinetId, int screenPage)
+    {
+        if (!IsSupportedScreenPage(screenPage))
+        {
+            return Result.Failure("显示界面只支持 0（常规显示界面）和 1（参数显示界面）");
+        }
+
+        var cabinet = await _context.Cabinets.FindAsync(cabinetId);
+        if (cabinet == null)
+        {
+            return Result.Failure("货柜不存在");
+        }
+
+        if (string.IsNullOrWhiteSpace(cabinet.SdCode))
+        {
+            return Result.Failure("货柜地址为空，无法切换显示画面");
+        }
+
+        var cabinetMac = cabinet.SdCode;
+        var payload = CreateScreenSwitchPayload(cabinetMac, "broadcast", screenPage);
+        var result = await PublishToCabinetAsync(cabinetMac, $"meshMsg/to/{cabinetMac}", payload);
+
+        if (!result.IsSuccess)
+        {
+            return Result.Failure(result.ErrorMessage ?? "整柜显示画面切换失败");
+        }
+
+        _logger.LogInformation(
+            "整柜显示画面切换成功: {CabinetMac} -> {ScreenName}",
+            cabinetMac, GetScreenPageName(screenPage));
+
+        return Result.Success();
+    }
+
+    public async Task<Result> SetWeightScreenAsync(int weightId, int screenPage)
+    {
+        if (!IsSupportedScreenPage(screenPage))
+        {
+            return Result.Failure("显示界面只支持 0（常规显示界面）和 1（参数显示界面）");
+        }
+
+        var weight = await _context.Weights
+            .Include(w => w.Cabinet)
+            .FirstOrDefaultAsync(w => w.Id == weightId);
+
+        if (weight == null)
+        {
+            return Result.Failure("货位不存在");
+        }
+
+        if (weight.Cabinet == null || string.IsNullOrWhiteSpace(weight.Cabinet.SdCode))
+        {
+            return Result.Failure("货柜地址为空，无法切换显示画面");
+        }
+
+        if (string.IsNullOrWhiteSpace(weight.SensorId))
+        {
+            return Result.Failure("货位传感器地址为空，无法切换显示画面");
+        }
+
+        var cabinetMac = weight.Cabinet.SdCode;
+        var payload = CreateScreenSwitchPayload(cabinetMac, weight.SensorId, screenPage);
+
+        var result1 = await PublishToCabinetAsync(cabinetMac, $"weightInfoValue/{cabinetMac}", payload);
+        var result2 = await PublishToCabinetAsync(cabinetMac, $"meshMsg/to/{cabinetMac}", payload);
+
+        if (!result1.IsSuccess && !result2.IsSuccess)
+        {
+            return Result.Failure(result2.ErrorMessage ?? result1.ErrorMessage ?? "货位显示画面切换失败");
+        }
+
+        weight.ShowScreen = screenPage;
+        weight.UpdatedAt = DateTime.Now;
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "货位显示画面切换成功: {CabinetMac}/{SensorId} -> {ScreenName}",
+            cabinetMac, weight.SensorId, GetScreenPageName(screenPage));
+
+        return Result.Success();
+    }
+
+    // ========================================
     // 背光控制
     // ========================================
 
@@ -502,5 +588,27 @@ public class DeviceControlService : IDeviceControlService
         }
 
         return result;
+    }
+
+    private static bool IsSupportedScreenPage(int screenPage)
+    {
+        return screenPage is 0 or 1;
+    }
+
+    private static string GetScreenPageName(int screenPage)
+    {
+        return screenPage == 1 ? "参数显示界面" : "常规显示界面";
+    }
+
+    private static string CreateScreenSwitchPayload(string cabinetMac, string sensorId, int screenPage)
+    {
+        var command = new ScreenSwitchCommand
+        {
+            CabinetMac = cabinetMac,
+            SensorId = sensorId,
+            Page = screenPage
+        };
+
+        return JsonSerializer.Serialize(command, JsonOptions);
     }
 }

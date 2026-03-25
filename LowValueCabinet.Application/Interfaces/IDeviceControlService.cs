@@ -78,6 +78,26 @@ public interface IDeviceControlService
     Task<Result> SendAllWeightBindingsAsync(int cabinetId);
 
     // ========================================
+    // 显示画面切换
+    // ========================================
+
+    /// <summary>
+    /// 切换整柜显示画面
+    /// 0=常规显示界面，1=参数显示界面
+    /// </summary>
+    /// <param name="cabinetId">货柜 ID</param>
+    /// <param name="screenPage">显示页面编号</param>
+    Task<Result> SetCabinetScreenAsync(int cabinetId, int screenPage);
+
+    /// <summary>
+    /// 切换单个货位显示画面
+    /// 0=常规显示界面，1=参数显示界面
+    /// </summary>
+    /// <param name="weightId">货位 ID</param>
+    /// <param name="screenPage">显示页面编号</param>
+    Task<Result> SetWeightScreenAsync(int weightId, int screenPage);
+
+    // ========================================
     // 背光控制
     // ========================================
 

@@ -174,6 +174,32 @@ public class DeviceController : Controller
     }
 
     /// <summary>
+    /// 切换整柜显示画面
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetCabinetScreen(int cabinetId, int screenPage, bool returnToIndex = false)
+    {
+        var result = await _deviceControlService.SetCabinetScreenAsync(cabinetId, screenPage);
+
+        if (!result.IsSuccess)
+        {
+            TempData["Error"] = result.ErrorMessage;
+        }
+        else
+        {
+            TempData["Success"] = $"整柜显示画面已切换为{GetScreenPageName(screenPage)}";
+        }
+
+        if (returnToIndex)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        return RedirectToAction(nameof(Details), new { id = cabinetId });
+    }
+
+    /// <summary>
     /// 货柜详情（货位列表）
     /// </summary>
     public async Task<IActionResult> Details(int id)
@@ -219,5 +245,31 @@ public class DeviceController : Controller
         }
 
         return RedirectToAction(nameof(Details), new { id = cabinetId });
+    }
+
+    /// <summary>
+    /// 切换单个货位显示画面
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetWeightScreen(int cabinetId, int weightId, int screenPage)
+    {
+        var result = await _deviceControlService.SetWeightScreenAsync(weightId, screenPage);
+
+        if (!result.IsSuccess)
+        {
+            TempData["Error"] = result.ErrorMessage;
+        }
+        else
+        {
+            TempData["Success"] = $"货位显示画面已切换为{GetScreenPageName(screenPage)}";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = cabinetId });
+    }
+
+    private static string GetScreenPageName(int screenPage)
+    {
+        return screenPage == 1 ? "参数显示界面" : "常规显示界面";
     }
 }

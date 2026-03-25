@@ -226,6 +226,8 @@ public class CabinetGroupSpdBindingTests
         public Task<Result> SendWeightBindingAsync(Weight weight, Goods goods) => Task.FromResult(Result.Success());
         public Task<Result> SendWeightClearAsync(Weight weight) => Task.FromResult(Result.Success());
         public Task<Result> SendAllWeightBindingsAsync(int cabinetId) => Task.FromResult(Result.Success());
+        public Task<Result> SetCabinetScreenAsync(int cabinetId, int screenPage) => Task.FromResult(Result.Success());
+        public Task<Result> SetWeightScreenAsync(int weightId, int screenPage) => Task.FromResult(Result.Success());
         public Task<Result> SetBackLightAsync(string cabinetMac, bool lightOn) => Task.FromResult(Result.Success());
         public Task<Result> SetAllBackLightAsync(bool lightOn) => Task.FromResult(Result.Success());
         public Task<Result> RebootCabinetAsync(string cabinetMac) => Task.FromResult(Result.Success());
