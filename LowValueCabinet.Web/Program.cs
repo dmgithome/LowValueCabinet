@@ -49,7 +49,10 @@ builder.Services.Configure<ConnectionStringsOptions>(
     // ========================================
     // 服务注册
     // ========================================
-    var mvcBuilder = builder.Services.AddControllersWithViews();
+    var mvcBuilder = builder.Services.AddControllersWithViews(options =>
+    {
+        options.Filters.Add<LowValueCabinet.Web.Common.LayoutDataFilter>();
+    });
     builder.Services.AddRazorPages();
     if (builder.Environment.IsDevelopment())
     {

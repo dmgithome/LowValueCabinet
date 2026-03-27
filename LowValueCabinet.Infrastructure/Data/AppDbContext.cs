@@ -117,10 +117,10 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.CabinetId);
-            entity.HasIndex(e => e.SensorId);
+            entity.HasIndex(e => e.SensorId).IsUnique();
             entity.HasIndex(e => new { e.CabinetId, e.SubCode });
             entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
-            entity.Property(e => e.SensorId).HasMaxLength(100);
+            entity.Property(e => e.SensorId).HasMaxLength(100).UseCollation("NOCASE");
             entity.Property(e => e.SubCode).HasMaxLength(100);
             entity.Property(e => e.Desc).HasMaxLength(50);
             entity.Property(e => e.Offset).HasPrecision(18, 4);

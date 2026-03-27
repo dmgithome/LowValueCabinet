@@ -20,7 +20,7 @@ public class InventoryUpdateUseCaseTests
 
         var (cabinetGroupId, subCode) = await SeedWeightAsync(
             context,
-            sensorId: "S1",
+            sensorId: "AA:BB:CC:DD:EE:01",
             subCode: "A",
             total: 10,
             totalWeight: 1000);
@@ -38,7 +38,7 @@ public class InventoryUpdateUseCaseTests
 
         var result = await useCase.HandleSensorSnapshotAsync(new SensorValueChange
         {
-            SensorId = "S1",
+            SensorId = "aa:bb:cc:dd:ee:01",
             Total = 10,
             TotalWeight = 1500
         });
@@ -49,7 +49,7 @@ public class InventoryUpdateUseCaseTests
         Assert.Empty(fakeStateMachine.InventoryChangedCalls);
         Assert.Empty(fakeReplenishDetector.ScheduledChecks);
 
-        var refreshed = await context.Weights.FirstAsync(w => w.SensorId == "S1");
+        var refreshed = await context.Weights.FirstAsync(w => w.SensorId == "AA:BB:CC:DD:EE:01");
         Assert.Equal(10, refreshed.Total);
         Assert.Equal(1000, refreshed.TotalWeight);
     }
@@ -62,7 +62,7 @@ public class InventoryUpdateUseCaseTests
 
         var (cabinetGroupId, subCode) = await SeedWeightAsync(
             context,
-            sensorId: "S1",
+            sensorId: "AA:BB:CC:DD:EE:01",
             subCode: "A",
             total: 10,
             totalWeight: 1000);
@@ -70,7 +70,7 @@ public class InventoryUpdateUseCaseTests
         await SeedWeightAsync(
             context,
             cabinetGroupId: cabinetGroupId,
-            sensorId: "S2",
+            sensorId: "AA:BB:CC:DD:EE:02",
             subCode: "A",
             total: 3,
             totalWeight: 300);
@@ -88,19 +88,19 @@ public class InventoryUpdateUseCaseTests
 
         var result = await useCase.HandleSensorSnapshotAsync(new SensorValueChange
         {
-            SensorId = "S1",
+            SensorId = "aa:bb:cc:dd:ee:01",
             Total = 8,
             TotalWeight = 800
         });
 
         Assert.True(result.IsSuccess);
 
-        var refreshed = await context.Weights.FirstAsync(w => w.SensorId == "S1");
+        var refreshed = await context.Weights.FirstAsync(w => w.SensorId == "AA:BB:CC:DD:EE:01");
         Assert.Equal(8, refreshed.Total);
         Assert.Equal(800, refreshed.TotalWeight);
 
         var history = Assert.Single(context.RecordWeightGoodsNums);
-        Assert.Equal("S1", history.SensorId);
+        Assert.Equal("AA:BB:CC:DD:EE:01", history.SensorId);
         Assert.Equal(8, history.CurrentNum);
         Assert.Equal(-2, history.ChangeNum);
 
@@ -123,7 +123,7 @@ public class InventoryUpdateUseCaseTests
 
         var (cabinetGroupId, subCode) = await SeedWeightAsync(
             context,
-            sensorId: "S1",
+            sensorId: "AA:BB:CC:DD:EE:01",
             subCode: "A",
             total: 10,
             totalWeight: 1000);
@@ -141,7 +141,7 @@ public class InventoryUpdateUseCaseTests
 
         var result = await useCase.HandleSensorSnapshotAsync(new SensorValueChange
         {
-            SensorId = "S1",
+            SensorId = "aa:bb:cc:dd:ee:01",
             Total = 12,
             TotalWeight = 1200
         });

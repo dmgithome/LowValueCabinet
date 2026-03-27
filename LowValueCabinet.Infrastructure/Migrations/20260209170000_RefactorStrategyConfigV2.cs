@@ -1,9 +1,13 @@
+using LowValueCabinet.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace LowValueCabinet.Infrastructure.Migrations
 {
+    [DbContext(typeof(AppDbContext))]
+    [Migration("20260209170000_RefactorStrategyConfigV2")]
     /// <inheritdoc />
     public partial class RefactorStrategyConfigV2 : Migration
     {

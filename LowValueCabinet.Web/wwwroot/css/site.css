@@ -310,7 +310,7 @@ a:hover {
 }
 
 .nav-section-title {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: var(--font-bold);
     text-transform: uppercase;
     letter-spacing: 0.15em;
@@ -618,7 +618,7 @@ a:hover {
 }
 
 .stat-label {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     color: var(--text-tertiary);
     font-weight: var(--font-bold);
     text-transform: uppercase;
@@ -701,7 +701,7 @@ a.stat-card {
     background: var(--surface-container-low);
     color: var(--text-tertiary);
     font-weight: var(--font-bold);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.15em;
     padding: 14px 20px;
@@ -977,7 +977,7 @@ tr.table-success > * {
     align-items: center;
     gap: 6px;
     padding: 0.35em 0.85em;
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: var(--font-bold);
     line-height: 1.2;
     text-align: center;
@@ -1465,3 +1465,90 @@ code {
 }
 
 .cursor-pointer { cursor: pointer; }
+
+/* ========================================
+   Stat Card Staggered Animation (pure CSS, no CLS)
+   ======================================== */
+@keyframes statCardIn {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.stat-card-animate {
+    animation: statCardIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation-delay: calc(var(--anim-order, 0) * 100ms);
+}
+
+/* ========================================
+   Dark Mode Contrast Fixes
+   ======================================== */
+[data-theme="dark"] .nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .form-select {
+    border-color: rgba(189, 202, 192, 0.18);
+}
+
+[data-theme="dark"] .input-group-text {
+    border-color: rgba(189, 202, 192, 0.18);
+}
+
+/* ========================================
+   Table Horizontal Scroll Hint
+   ======================================== */
+.table-responsive {
+    position: relative;
+}
+
+.table-responsive.is-scrollable::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 40px;
+    background: linear-gradient(to right, transparent, var(--surface-container-lowest));
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 0.3s;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.table-responsive.scrolled-end::after {
+    opacity: 0;
+}
+
+/* ========================================
+   Mobile Sidebar Overlay
+   ======================================== */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 999;
+    opacity: 0;
+    transition: opacity var(--transition);
+}
+
+.sidebar-overlay.show {
+    display: block;
+    opacity: 1;
+}
+
+@media (min-width: 992px) {
+    .sidebar-overlay {
+        display: none !important;
+    }
+}

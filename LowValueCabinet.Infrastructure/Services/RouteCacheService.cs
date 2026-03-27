@@ -15,8 +15,8 @@ public class RouteCacheService : IRouteCacheService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly HttpClient _httpClient;
 
-    private readonly ConcurrentDictionary<string, string> _sensorActualHosts = new();
-    private readonly ConcurrentDictionary<string, string> _cabinetActualHosts = new();
+    private ConcurrentDictionary<string, string> _sensorActualHosts = new(StringComparer.OrdinalIgnoreCase);
+    private ConcurrentDictionary<string, string> _cabinetActualHosts = new(StringComparer.OrdinalIgnoreCase);
 
     public RouteCacheService(
         ILogger<RouteCacheService> logger,
@@ -50,6 +50,11 @@ public class RouteCacheService : IRouteCacheService
         _cabinetActualHosts[cabinetMac] = actualHostIp;
     }
 
+    protected virtual string? ResolveLocalNodeId(string? localHostIp)
+    {
+        return NodeIdentityHelper.GetNodeIdFromLocalIpv4(localHostIp);
+    }
+
     public async Task RefreshCacheAsync(CancellationToken cancellationToken = default)
     {
         var settings = await GetSettingsAsync();
@@ -57,7 +62,7 @@ public class RouteCacheService : IRouteCacheService
         if (!settings.CentralEnabled || string.IsNullOrEmpty(settings.ComputedSyncApiUrl))
             return;
 
-        var nodeId = NodeIdentityHelper.GetNodeIdFromLocalIpv4(settings.LocalHostIp);
+        var nodeId = ResolveLocalNodeId(settings.LocalHostIp);
         if (string.IsNullOrWhiteSpace(nodeId))
             return;
 
@@ -75,11 +80,14 @@ public class RouteCacheService : IRouteCacheService
             if (response == null)
                 return;
 
+            var nextSensorActualHosts = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var nextCabinetActualHosts = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var sensor in response.Sensors)
             {
                 if (!string.IsNullOrEmpty(sensor.ActualHostIp))
                 {
-                    _sensorActualHosts[sensor.SensorId] = sensor.ActualHostIp;
+                    nextSensorActualHosts[sensor.SensorId] = sensor.ActualHostIp;
                 }
             }
 
@@ -87,9 +95,12 @@ public class RouteCacheService : IRouteCacheService
             {
                 if (!string.IsNullOrEmpty(cabinet.ActualHostIp))
                 {
-                    _cabinetActualHosts[cabinet.CabinetMac] = cabinet.ActualHostIp;
+                    nextCabinetActualHosts[cabinet.CabinetMac] = cabinet.ActualHostIp;
                 }
             }
+
+            _sensorActualHosts = nextSensorActualHosts;
+            _cabinetActualHosts = nextCabinetActualHosts;
 
             _logger.LogDebug("路由缓存已刷新: {Sensors} sensors, {Cabinets} cabinets",
                 response.Sensors.Count, response.Cabinets.Count);

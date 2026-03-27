@@ -23,50 +23,50 @@
 <!-- 统计卡片 -->
 <div class="row g-4 mb-4">
     <div class="col-xl-3 col-md-6">
-        <a href="/CabinetGroups" class="stat-card primary clickable">
+        <a href="/CabinetGroups" class="stat-card primary clickable stat-card-animate" style="--anim-order: 0;">
             <div class="stat-icon">
-                <i class="bi bi-grid-3x3-gap"></i>
+                <span class="material-symbols-outlined">grid_view</span>
             </div>
             <div class="stat-value">@cabinetGroupCount</div>
             <div class="stat-label">货架组</div>
             <div class="stat-change">
-                <i class="bi bi-inbox"></i> @cabinetCount 个货柜
+                <span class="material-symbols-outlined" style="font-size: 0.875rem;">inbox</span> @cabinetCount 个货柜
             </div>
         </a>
     </div>
     <div class="col-xl-3 col-md-6">
-        <a href="/Weights" class="stat-card success clickable">
+        <a href="/Weights" class="stat-card success clickable stat-card-animate" style="--anim-order: 1;">
             <div class="stat-icon">
-                <i class="bi bi-geo-alt"></i>
+                <span class="material-symbols-outlined">location_on</span>
             </div>
             <div class="stat-value">@weightCount</div>
             <div class="stat-label">货位总数</div>
             <div class="stat-change">
-                <i class="bi bi-check-circle"></i> @enabledWeightCount 个启用
+                <span class="material-symbols-outlined" style="font-size: 0.875rem;">check_circle</span> @enabledWeightCount 个启用
             </div>
         </a>
     </div>
     <div class="col-xl-3 col-md-6">
-        <a href="/Monitoring" class="stat-card warning clickable">
+        <a href="/Monitoring" class="stat-card warning clickable stat-card-animate" style="--anim-order: 2;">
             <div class="stat-icon">
-                <i class="bi bi-exclamation-triangle"></i>
+                <span class="material-symbols-outlined">warning</span>
             </div>
             <div class="stat-value">@alertCount</div>
             <div class="stat-label">库存预警</div>
             <div class="stat-change">
-                <i class="bi bi-file-earmark-text"></i> @pendingApplyCount 待处理申领
+                <span class="material-symbols-outlined" style="font-size: 0.875rem;">description</span> @pendingApplyCount 待处理申领
             </div>
         </a>
     </div>
     <div class="col-xl-3 col-md-6">
-        <a href="/Spd/Goods" class="stat-card info clickable">
+        <a href="/Spd/Goods" class="stat-card info clickable stat-card-animate" style="--anim-order: 3;">
             <div class="stat-icon">
-                <i class="bi bi-box-seam"></i>
+                <span class="material-symbols-outlined">inventory_2</span>
             </div>
             <div class="stat-value">@goodsCount</div>
             <div class="stat-label">商品种类</div>
             <div class="stat-change">
-                <i class="bi bi-arrow-repeat"></i> 已同步 SPD
+                <span class="material-symbols-outlined" style="font-size: 0.875rem;">sync</span> 已同步 SPD
             </div>
         </a>
     </div>
@@ -77,32 +77,32 @@
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header d-flex align-items-center">
-                <i class="bi bi-lightning-charge text-warning me-2"></i>
+                <span class="material-symbols-outlined text-warning me-2">bolt</span>
                 快捷操作
             </div>
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-6">
                         <a href="/CabinetGroups/Create" class="btn btn-secondary w-100 py-3">
-                            <i class="bi bi-plus-circle d-block mb-2" style="font-size: 1.25rem;"></i>
+                            <span class="material-symbols-outlined d-block mb-2" style="font-size: 1.25rem;">add_circle</span>
                             新建货架组
                         </a>
                     </div>
                     <div class="col-6">
                         <a href="/Cabinets/Create" class="btn btn-secondary w-100 py-3">
-                            <i class="bi bi-inbox d-block mb-2" style="font-size: 1.25rem;"></i>
+                            <span class="material-symbols-outlined d-block mb-2" style="font-size: 1.25rem;">inbox</span>
                             新建货柜
                         </a>
                     </div>
                     <div class="col-6">
                         <a href="/Spd/Goods" class="btn btn-secondary w-100 py-3">
-                            <i class="bi bi-arrow-repeat d-block mb-2" style="font-size: 1.25rem;"></i>
+                            <span class="material-symbols-outlined d-block mb-2" style="font-size: 1.25rem;">sync</span>
                             同步商品
                         </a>
                     </div>
                     <div class="col-6">
                         <a href="/Monitoring" class="btn btn-secondary w-100 py-3">
-                            <i class="bi bi-activity d-block mb-2" style="font-size: 1.25rem;"></i>
+                            <span class="material-symbols-outlined d-block mb-2" style="font-size: 1.25rem;">monitoring</span>
                             查看预警
                         </a>
                     </div>
@@ -115,7 +115,7 @@
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header d-flex align-items-center">
-                <i class="bi bi-heart-pulse text-danger me-2"></i>
+                <span class="material-symbols-outlined text-danger me-2">favorite</span>
                 系统状态
             </div>
             <div class="card-body">
@@ -127,7 +127,7 @@
                         <div class="fw-semibold">MQTT 服务</div>
                         <small class="text-muted">端口 1883</small>
                     </div>
-                    <i class="bi bi-check-circle text-success fs-4"></i>
+                    <span class="material-symbols-outlined text-success" style="font-size: 1.5rem;">check_circle</span>
                 </div>
                 <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
                     <div class="me-3">
@@ -137,7 +137,7 @@
                         <div class="fw-semibold">数据库连接</div>
                         <small class="text-muted">SQLite</small>
                     </div>
-                    <i class="bi bi-check-circle text-success fs-4"></i>
+                    <span class="material-symbols-outlined text-success" style="font-size: 1.5rem;">check_circle</span>
                 </div>
                 <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
                     <div class="me-3">
@@ -156,11 +156,11 @@
                     </div>
                     @if (goodsCount > 0)
                     {
-                        <i class="bi bi-check-circle text-success fs-4"></i>
+                        <span class="material-symbols-outlined text-success" style="font-size: 1.5rem;">check_circle</span>
                     }
                     else
                     {
-                        <i class="bi bi-exclamation-circle text-warning fs-4"></i>
+                        <span class="material-symbols-outlined text-warning" style="font-size: 1.5rem;">error</span>
                     }
                 </div>
                 <div class="d-flex align-items-center">
@@ -180,11 +180,11 @@
                     </div>
                     @if (cabinetGroupCount > 0)
                     {
-                        <i class="bi bi-check-circle text-success fs-4"></i>
+                        <span class="material-symbols-outlined text-success" style="font-size: 1.5rem;">check_circle</span>
                     }
                     else
                     {
-                        <i class="bi bi-exclamation-circle text-warning fs-4"></i>
+                        <span class="material-symbols-outlined text-warning" style="font-size: 1.5rem;">error</span>
                     }
                 </div>
             </div>
@@ -198,7 +198,7 @@
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <div>
-                    <i class="bi bi-file-earmark-text text-primary me-2"></i>
+                    <span class="material-symbols-outlined text-primary me-2">description</span>
                     最近申领单
                 </div>
                 <a href="/Apply" class="btn btn-sm btn-outline-primary">查看全部</a>
@@ -252,7 +252,7 @@
                                         <td>@order.CreatedAt.ToString("MM-dd HH:mm")</td>
                                         <td>
                                             <a href="/Apply/Details/@order.Id" class="btn btn-sm btn-outline-primary">
-                                                <i class="bi bi-eye"></i>
+                                                <span class="material-symbols-outlined" style="font-size: 1rem;">visibility</span>
                                             </a>
                                         </td>
                                     </tr>
@@ -265,7 +265,7 @@
                 {
                     <div class="empty-state">
                         <div class="empty-state-icon">
-                            <i class="bi bi-inbox"></i>
+                            <span class="material-symbols-outlined">inbox</span>
                         </div>
                         <h5>暂无申领单</h5>
                         <p>系统会在库存不足时自动生成申领单</p>
@@ -276,18 +276,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        // 页面加载动画
-        document.querySelectorAll('.stat-card').forEach(function(card, index) {
-            card.style.opacity = '0';
-            card.style.transform = 'translateY(20px)';
-            setTimeout(function() {
-                card.style.transition = 'all 0.5s ease';
-                card.style.opacity = '1';
-                card.style.transform = 'translateY(0)';
-            }, index * 100);
-        });
-    </script>
-}

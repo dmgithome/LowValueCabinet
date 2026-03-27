@@ -18,19 +18,22 @@ public class CabinetService : ICabinetService
     private readonly IMonitoringPoolService _monitoringPoolService;
     private readonly IDeviceControlService _deviceControlService;
     private readonly ISpdService _spdService;
+    private readonly ILocalOwnershipCache _ownershipCache;
 
     public CabinetService(
         AppDbContext context,
         ILogger<CabinetService> logger,
         IMonitoringPoolService monitoringPoolService,
         IDeviceControlService deviceControlService,
-        ISpdService spdService)
+        ISpdService spdService,
+        ILocalOwnershipCache ownershipCache)
     {
         _context = context;
         _logger = logger;
         _monitoringPoolService = monitoringPoolService;
         _deviceControlService = deviceControlService;
         _spdService = spdService;
+        _ownershipCache = ownershipCache;
     }
 
     private async Task<string> ResolveSdIpAsync()
@@ -230,6 +233,7 @@ public class CabinetService : ICabinetService
 
         _context.Cabinets.Add(cabinet);
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("创建货柜: {Name}", cabinet.Name);
         return Result.Success(cabinet);
@@ -251,6 +255,7 @@ public class CabinetService : ICabinetService
         existing.UpdatedBy = cabinet.UpdatedBy;
 
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("更新货柜: {Name}", cabinet.Name);
         return Result.Success();
@@ -270,6 +275,7 @@ public class CabinetService : ICabinetService
 
         _context.Cabinets.Remove(cabinet);
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("删除货柜: {Name}", cabinet.Name);
         return Result.Success();
@@ -323,6 +329,12 @@ public class CabinetService : ICabinetService
             return Result.Failure<Weight>("传感器ID必须是标准MAC格式（AA:BB:CC:DD:EE:FF）");
         }
 
+        if (!string.IsNullOrWhiteSpace(normalizedSensorId)
+            && await _context.Weights.AnyAsync(w => w.SensorId == normalizedSensorId))
+        {
+            return Result.Failure<Weight>("传感器ID已存在，传感器ID具有唯一性，请检查后再试");
+        }
+
         weight.SensorId = normalizedSensorId;
         weight.Name = TextRules.NormalizeWeightName(weight.Name, normalizedSensorId);
         weight.CreatedAt = DateTime.Now;
@@ -330,6 +342,7 @@ public class CabinetService : ICabinetService
 
         _context.Weights.Add(weight);
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("创建货位: {Name}", weight.Name);
         return Result.Success(weight);
@@ -344,6 +357,12 @@ public class CabinetService : ICabinetService
         if (!TextRules.TryNormalizeMac(weight.SensorId, out var normalizedSensorId))
         {
             return Result.Failure("传感器ID必须是标准MAC格式（AA:BB:CC:DD:EE:FF）");
+        }
+
+        if (!string.IsNullOrWhiteSpace(normalizedSensorId)
+            && await _context.Weights.AnyAsync(w => w.Id != weight.Id && w.SensorId == normalizedSensorId))
+        {
+            return Result.Failure("传感器ID已存在，传感器ID具有唯一性，请检查后再试");
         }
 
         var normalizedName = TextRules.NormalizeWeightName(weight.Name, normalizedSensorId);
@@ -362,6 +381,7 @@ public class CabinetService : ICabinetService
         existing.UpdatedAt = DateTime.Now;
 
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("更新货位: {Name}", normalizedName);
         return Result.Success();
@@ -375,6 +395,7 @@ public class CabinetService : ICabinetService
 
         _context.Weights.Remove(weight);
         await _context.SaveChangesAsync();
+        await RefreshOwnershipCacheAsync();
 
         _logger.LogInformation("删除货位: {Name}", weight.Name);
         return Result.Success();
@@ -481,5 +502,10 @@ public class CabinetService : ICabinetService
         }
 
         return Result.Success();
+    }
+
+    private Task RefreshOwnershipCacheAsync()
+    {
+        return _ownershipCache.RefreshAsync();
     }
 }

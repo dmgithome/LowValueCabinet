@@ -122,24 +122,54 @@
     }
 
     /**
+     * 判断是否为移动端视口
+     */
+    function isMobileViewport() {
+        return window.innerWidth < 992;
+    }
+
+    /**
+     * 关闭移动端侧边栏
+     */
+    function closeMobileSidebar() {
+        var sidebar = document.querySelector('.sidebar');
+        var overlay = document.getElementById('sidebar-overlay');
+        if (sidebar) sidebar.classList.remove('show');
+        if (overlay) overlay.classList.remove('show');
+    }
+
+    /**
      * 切换侧边栏
      */
     function toggleSidebar() {
         var sidebar = document.querySelector('.sidebar');
         var mainContent = document.querySelector('.main-content');
+        var overlay = document.getElementById('sidebar-overlay');
 
         if (!sidebar) return;
 
-        var isCollapsed = sidebar.classList.contains('collapsed');
-
-        if (isCollapsed) {
-            sidebar.classList.remove('collapsed');
-            if (mainContent) mainContent.classList.remove('expanded');
-            setSidebarState(false);
+        if (isMobileViewport()) {
+            // 移动端：滑出/隐藏 + 遮罩
+            var isShowing = sidebar.classList.contains('show');
+            if (isShowing) {
+                closeMobileSidebar();
+            } else {
+                sidebar.classList.add('show');
+                if (overlay) overlay.classList.add('show');
+            }
         } else {
-            sidebar.classList.add('collapsed');
-            if (mainContent) mainContent.classList.add('expanded');
-            setSidebarState(true);
+            // 桌面端：折叠/展开
+            var isCollapsed = sidebar.classList.contains('collapsed');
+
+            if (isCollapsed) {
+                sidebar.classList.remove('collapsed');
+                if (mainContent) mainContent.classList.remove('expanded');
+                setSidebarState(false);
+            } else {
+                sidebar.classList.add('collapsed');
+                if (mainContent) mainContent.classList.add('expanded');
+                setSidebarState(true);
+            }
         }
     }
 
@@ -223,6 +253,12 @@
         var sidebarToggle = document.getElementById('sidebar-toggle');
         if (sidebarToggle) {
             sidebarToggle.addEventListener('click', toggleSidebar);
+        }
+
+        // 绑定移动端遮罩层点击关闭
+        var overlay = document.getElementById('sidebar-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', closeMobileSidebar);
         }
     }
 

@@ -40,7 +40,14 @@ public class InventoryUpdateUseCase : IInventoryUpdateUseCase
             return Result.Failure("传感器 ID 不能为空");
         }
 
-        var sensorId = sensorValue.SensorId;
+        if (!TextRules.TryNormalizeMac(sensorValue.SensorId, out var normalizedSensorId)
+            || string.IsNullOrWhiteSpace(normalizedSensorId))
+        {
+            return Result.Failure("传感器 ID 格式无效");
+        }
+
+        sensorValue.SensorId = normalizedSensorId;
+        var sensorId = normalizedSensorId;
 
         var weight = await _context.Weights
             .Include(w => w.Cabinet)

@@ -133,12 +133,13 @@ public class MqttInboundService : IMqttInboundService
             using var doc = JsonDocument.Parse(payload);
             var root = doc.RootElement;
 
-            var sensorId = GetString(root, "sensorid") ?? GetString(root, "sensorId") ?? GetString(root, "weightMac");
-            var cabinetMac = GetString(root, "cabinetMac");
+            var sensorId = NormalizeMacOrNull(
+                GetString(root, "sensorid") ?? GetString(root, "sensorId") ?? GetString(root, "weightMac"));
+            var cabinetMac = NormalizeMacOrNull(GetString(root, "cabinetMac"));
 
             if (string.IsNullOrEmpty(cabinetMac) && topic.StartsWith("meshMsg/from/"))
             {
-                cabinetMac = topic["meshMsg/from/".Length..];
+                cabinetMac = NormalizeMacOrNull(topic["meshMsg/from/".Length..]);
             }
 
             return (sensorId, cabinetMac);
@@ -194,7 +195,7 @@ public class MqttInboundService : IMqttInboundService
             return;
         }
 
-        var cabinetMac = GetString(root, "cabinetMac") ?? cabinetMacFromTopic;
+        var cabinetMac = NormalizeMacOrNull(GetString(root, "cabinetMac")) ?? NormalizeMacOrNull(cabinetMacFromTopic);
         var weightNameRaw = GetString(root, "weightName") ?? GetString(root, "name");
         var weightName = TextRules.NormalizeOptionalName(weightNameRaw);
         var subCode = GetString(root, "subCode");
@@ -322,7 +323,7 @@ public class MqttInboundService : IMqttInboundService
             using var doc = JsonDocument.Parse(payload);
             var root = doc.RootElement;
 
-            var sensorId = GetString(root, "sensorid") ?? GetString(root, "sensorId");
+            var sensorId = NormalizeMacOrNull(GetString(root, "sensorid") ?? GetString(root, "sensorId"));
             if (string.IsNullOrWhiteSpace(sensorId))
             {
                 return false;
@@ -331,7 +332,7 @@ public class MqttInboundService : IMqttInboundService
             var total = GetInt(root, "total");
             var totalWeight = GetDecimal(root, "totalweight") ?? GetDecimal(root, "totalWeight") ?? 0m;
 
-            var cabinetMac = GetString(root, "cabinetMac") ?? cabinetMacFromTopic;
+            var cabinetMac = NormalizeMacOrNull(GetString(root, "cabinetMac")) ?? NormalizeMacOrNull(cabinetMacFromTopic);
 
             sensorValue = new SensorValueChange
             {
@@ -361,9 +362,10 @@ public class MqttInboundService : IMqttInboundService
             using var doc = JsonDocument.Parse(payload);
             var root = doc.RootElement;
 
-            var mac = GetString(root, "cabinetMac")
-                      ?? GetString(root, "nodeMac")
-                      ?? GetString(root, "mac");
+            var mac = NormalizeMacOrNull(
+                GetString(root, "cabinetMac")
+                ?? GetString(root, "nodeMac")
+                ?? GetString(root, "mac"));
 
             if (string.IsNullOrWhiteSpace(mac))
             {
@@ -400,6 +402,16 @@ public class MqttInboundService : IMqttInboundService
         {
             return null;
         }
+    }
+
+    private static string? NormalizeMacOrNull(string? rawValue)
+    {
+        if (!TextRules.TryNormalizeMac(rawValue, out var normalized))
+        {
+            return null;
+        }
+
+        return normalized;
     }
 
     private static string? GetString(JsonElement element, string name)

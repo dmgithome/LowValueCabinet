@@ -134,7 +134,8 @@ public class CabinetGroupSpdBindingTests
             NullLogger<CabinetService>.Instance,
             new FakeMonitoringPoolService(),
             new FakeDeviceControlService(),
-            spd);
+            spd,
+            new FakeLocalOwnershipCache());
     }
 
     private static AppDbContext CreateDbContext()
@@ -233,5 +234,12 @@ public class CabinetGroupSpdBindingTests
         public Task<Result> RebootCabinetAsync(string cabinetMac) => Task.FromResult(Result.Success());
         public Task<Result> RebootAllCabinetsAsync() => Task.FromResult(Result.Success());
         public Task<Result> RebootWeightAsync(string cabinetMac, string sensorId) => Task.FromResult(Result.Success());
+    }
+
+    private sealed class FakeLocalOwnershipCache : ILocalOwnershipCache
+    {
+        public bool IsSensorLocal(string sensorId) => true;
+        public bool IsCabinetLocal(string cabinetMac) => true;
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

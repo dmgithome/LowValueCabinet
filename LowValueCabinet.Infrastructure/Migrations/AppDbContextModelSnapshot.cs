@@ -727,7 +727,8 @@ namespace LowValueCabinet.Infrastructure.Migrations
 
                     b.Property<string>("SensorId")
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<int>("SensorThreshold")
                         .HasColumnType("INTEGER");
@@ -763,7 +764,8 @@ namespace LowValueCabinet.Infrastructure.Migrations
 
                     b.HasIndex("CabinetId");
 
-                    b.HasIndex("SensorId");
+                    b.HasIndex("SensorId")
+                        .IsUnique();
 
                     b.HasIndex("CabinetId", "SubCode");
 
@@ -891,6 +893,11 @@ namespace LowValueCabinet.Infrastructure.Migrations
                     b.Property<int>("DefaultNeedNumber")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("FixedApplyQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsAutoApplyEnabled")
                         .HasColumnType("INTEGER");
 
@@ -910,6 +917,11 @@ namespace LowValueCabinet.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("TargetStockQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
@@ -1006,6 +1018,11 @@ namespace LowValueCabinet.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("BlockRetriggerUntilReplenished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -1019,6 +1036,11 @@ namespace LowValueCabinet.Infrastructure.Migrations
                     b.Property<string>("ExecuteWeekDays")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("GlobalWarningEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<int>("IntervalMinutes")
                         .HasColumnType("INTEGER");
