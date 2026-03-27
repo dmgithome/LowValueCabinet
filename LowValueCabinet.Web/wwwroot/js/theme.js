@@ -44,10 +44,11 @@
     function updateThemeIcon(theme) {
         var icon = document.getElementById('theme-icon');
         if (icon) {
+            icon.className = 'material-symbols-outlined';
             if (theme === 'dark') {
-                icon.className = 'bi bi-sun';
+                icon.textContent = 'light_mode';
             } else {
-                icon.className = 'bi bi-moon';
+                icon.textContent = 'dark_mode';
             }
         }
     }

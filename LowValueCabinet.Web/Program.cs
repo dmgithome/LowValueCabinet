@@ -49,8 +49,12 @@ builder.Services.Configure<ConnectionStringsOptions>(
     // ========================================
     // 服务注册
     // ========================================
-    builder.Services.AddControllersWithViews();
+    var mvcBuilder = builder.Services.AddControllersWithViews();
     builder.Services.AddRazorPages();
+    if (builder.Environment.IsDevelopment())
+    {
+        mvcBuilder.AddRazorRuntimeCompilation();
+    }
 
     // 业务服务
     builder.Services.AddScoped<IMonitoringPoolService, MonitoringPoolService>();
@@ -114,13 +118,10 @@ builder.Services.Configure<ConnectionStringsOptions>(
         await dbInitializer.EnsureStrategyConfigColumnsAsync();
 
         var initDefaultEndpoints = builder.Configuration.GetValue<bool>("Startup:InitializeDefaultSpdEndpoints");
-        if (initDefaultEndpoints)
+        await dbInitializer.EnsureBaseSeedDataAsync(initDefaultEndpoints);
+        if (!initDefaultEndpoints)
         {
-            await dbInitializer.InitializeDefaultEndpointsAsync();
-        }
-        else
-        {
-            logger.Info("已跳过启动期默认SPD端点初始化（Startup:InitializeDefaultSpdEndpoints=false）");
+            logger.Info("已跳过启动期默认SPD端点初始化（Startup:InitializeDefaultSpdEndpoints=false），其余基础种子数据已补齐");
         }
 
         // ========================================

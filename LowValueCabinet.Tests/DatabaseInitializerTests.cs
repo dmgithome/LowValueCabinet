@@ -12,6 +12,61 @@ namespace LowValueCabinet.Tests;
 public class DatabaseInitializerTests
 {
     [Fact]
+    public async Task EnsureBaseSeedDataAsync_CreatesMissingRows_AndIsIdempotent()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var context = new AppDbContext(options);
+        await context.Database.EnsureCreatedAsync();
+
+        var initializer = new DatabaseInitializer(
+            context,
+            NullLogger<DatabaseInitializer>.Instance,
+            Options.Create(new SpdOptions
+            {
+                BaseUrl = "http://127.0.0.1:8888",
+                Enabled = false,
+                SyncIntervalMinutes = 60
+            }));
+
+        await initializer.EnsureBaseSeedDataAsync();
+        await initializer.EnsureBaseSeedDataAsync();
+
+        var debugPanelConfig = await context.SystemConfigs.SingleAsync(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled);
+        var backLightSetting = await context.SetBackLights.SingleAsync();
+        var spdSyncSetting = await context.SetSpdSyncTimeIntervals.SingleAsync();
+        var autoApplySetting = await context.SetAutoApplications.SingleAsync();
+        var mqttSettings = await context.MqttSettings.SingleAsync();
+        var endpoints = await context.IntegrationEndpoints.OrderBy(e => e.Name).ToListAsync();
+
+        Assert.False(debugPanelConfig.BoolValue ?? true);
+        Assert.Equal("是否开启前端请求调试窗口（全局开关）", debugPanelConfig.Description);
+
+        Assert.False(backLightSetting.IsStartUp);
+        Assert.False(spdSyncSetting.Enabled);
+        Assert.Equal(60, spdSyncSetting.IntervalMinutes);
+
+        Assert.False(autoApplySetting.Enabled);
+        Assert.True(autoApplySetting.GlobalWarningEnabled);
+        Assert.True(autoApplySetting.BlockRetriggerUntilReplenished);
+
+        Assert.True(mqttSettings.LocalEnabled);
+        Assert.Equal(1883, mqttSettings.LocalPort);
+        Assert.False(mqttSettings.CentralEnabled);
+        Assert.Equal(60, mqttSettings.SyncIntervalSeconds);
+        Assert.Equal(5, mqttSettings.ReconnectIntervalSeconds);
+
+        Assert.Equal(7, endpoints.Count);
+        Assert.Contains(endpoints, e => e.Name == "商品字典" && e.Url == "http://127.0.0.1:8888/admin/foreign/sub/listGoods");
+        Assert.Contains(endpoints, e => e.Name == "仓库列表" && e.Url == "http://127.0.0.1:8888/admin/foreign/repository/getAllRepositoryTree");
+    }
+
+    [Fact]
     public async Task EnsureStrategyConfigColumnsAsync_AddsMissingColumns_AndSupportsReadWrite()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"lvc-dbinit-{Guid.NewGuid():N}.db");

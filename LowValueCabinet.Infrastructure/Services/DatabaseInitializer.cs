@@ -1,5 +1,6 @@
 using LowValueCabinet.Application.Common;
 using LowValueCabinet.Domain.Entities.Integration;
+using LowValueCabinet.Domain.Entities.Settings;
 using LowValueCabinet.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,94 @@ public class DatabaseInitializer
         _context = context;
         _logger = logger;
         _spdOptions = spdOptions.Value;
+    }
+
+    /// <summary>
+    /// 启动期补齐基础种子数据（仅补缺失项，不覆盖用户已维护的配置）。
+    /// </summary>
+    public async Task EnsureBaseSeedDataAsync(bool includeDefaultSpdEndpoints = true)
+    {
+        var now = DateTime.Now;
+        var createdCount = 0;
+
+        if (!await _context.SystemConfigs.AnyAsync(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled))
+        {
+            _context.SystemConfigs.Add(new SystemConfig
+            {
+                Key = SystemConfigKeys.UiDebugPanelEnabled,
+                BoolValue = false,
+                Description = "是否开启前端请求调试窗口（全局开关）",
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            createdCount++;
+        }
+
+        if (!await _context.SetBackLights.AnyAsync())
+        {
+            _context.SetBackLights.Add(new SetBackLight
+            {
+                IsStartUp = false,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            createdCount++;
+        }
+
+        if (!await _context.SetSpdSyncTimeIntervals.AnyAsync())
+        {
+            _context.SetSpdSyncTimeIntervals.Add(new SetSPDSyncTimeInterval
+            {
+                Enabled = _spdOptions.Enabled,
+                IntervalMinutes = _spdOptions.SyncIntervalMinutes,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            createdCount++;
+        }
+
+        if (!await _context.SetAutoApplications.AnyAsync())
+        {
+            _context.SetAutoApplications.Add(new SetAutoApplication
+            {
+                GlobalWarningEnabled = true,
+                Enabled = false,
+                TriggerMode = 0,
+                TimeMode = 0,
+                IntervalMinutes = 30,
+                BlockRetriggerUntilReplenished = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            createdCount++;
+        }
+
+        if (!await _context.MqttSettings.AnyAsync())
+        {
+            _context.MqttSettings.Add(new MqttSettings
+            {
+                LocalEnabled = true,
+                LocalPort = 1883,
+                CentralEnabled = false,
+                CentralPort = 1883,
+                SyncIntervalSeconds = 60,
+                ReconnectIntervalSeconds = 5,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            createdCount++;
+        }
+
+        if (createdCount > 0)
+        {
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("初始化了 {Count} 项基础种子数据", createdCount);
+        }
+
+        if (includeDefaultSpdEndpoints)
+        {
+            await InitializeDefaultEndpointsAsync();
+        }
     }
 
     /// <summary>

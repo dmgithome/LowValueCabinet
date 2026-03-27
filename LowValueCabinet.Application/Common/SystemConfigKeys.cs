@@ -1,4 +1,4 @@
-namespace LowValueCabinet.Web.Common;
+namespace LowValueCabinet.Application.Common;
 
 /// <summary>
 /// 系统配置键常量。

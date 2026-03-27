@@ -1,10 +1,19 @@
-@using LowValueCabinet.Web.Common
+@using LowValueCabinet.Application.Common
 @using Microsoft.EntityFrameworkCore
 @inject LowValueCabinet.Infrastructure.Data.AppDbContext DbContext
 
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var breadcrumbSectionTitle = currentController switch
+    {
+        "CabinetGroups" or "Cabinets" or "Weights" => "库存管理",
+        "Apply" or "Spd" => "业务流程",
+        "Device" or "CentralRouter" or "ConnectState" => "设备运维",
+        "Settings" or "MqttSettings" => "系统设置",
+        "Monitoring" => "概览",
+        _ => null
+    };
     var debugPanelEnabled = (await DbContext.SystemConfigs
         .AsNoTracking()
         .Where(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled)
@@ -18,7 +27,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - 低值货架管理系统</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" />
+    <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LowValueCabinet.Web.styles.css" asp-append-version="true" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
@@ -28,7 +37,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <a href="/" class="sidebar-brand">
-                <i class="bi bi-box-seam"></i>
+                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">inventory_2</span>
                 <span>低值货架系统</span>
             </a>
         </div>
@@ -39,11 +48,11 @@
                 <div class="nav-section-title">概览</div>
             </div>
             <a class="nav-link @(currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
-                <i class="bi bi-speedometer2"></i>
+                <span class="material-symbols-outlined">speed</span>
                 <span>仪表盘</span>
             </a>
             <a class="nav-link @(currentController == "Monitoring" ? "active" : "")" asp-controller="Monitoring" asp-action="Index">
-                <i class="bi bi-activity"></i>
+                <span class="material-symbols-outlined">monitoring</span>
                 <span>监控中心</span>
                 <span class="badge bg-danger">实时</span>
             </a>
@@ -53,15 +62,15 @@
                 <div class="nav-section-title">库存管理</div>
             </div>
             <a class="nav-link @(currentController == "CabinetGroups" ? "active" : "")" asp-controller="CabinetGroups" asp-action="Index">
-                <i class="bi bi-grid-3x3-gap"></i>
+                <span class="material-symbols-outlined">grid_view</span>
                 <span>货架组</span>
             </a>
             <a class="nav-link @(currentController == "Cabinets" ? "active" : "")" asp-controller="Cabinets" asp-action="Index">
-                <i class="bi bi-inbox"></i>
+                <span class="material-symbols-outlined">inbox</span>
                 <span>货柜</span>
             </a>
             <a class="nav-link @(currentController == "Weights" ? "active" : "")" asp-controller="Weights" asp-action="Index">
-                <i class="bi bi-geo-alt"></i>
+                <span class="material-symbols-outlined">location_on</span>
                 <span>货位</span>
             </a>
 
@@ -70,11 +79,11 @@
                 <div class="nav-section-title">业务流程</div>
             </div>
             <a class="nav-link @(currentController == "Apply" ? "active" : "")" asp-controller="Apply" asp-action="Index">
-                <i class="bi bi-file-earmark-text"></i>
+                <span class="material-symbols-outlined">description</span>
                 <span>申领管理</span>
             </a>
             <a class="nav-link @(currentController == "Spd" ? "active" : "")" asp-controller="Spd" asp-action="Index">
-                <i class="bi bi-arrow-repeat"></i>
+                <span class="material-symbols-outlined">sync</span>
                 <span>SPD 同步</span>
             </a>
 
@@ -83,15 +92,15 @@
                 <div class="nav-section-title">设备运维</div>
             </div>
             <a class="nav-link @(currentController == "Device" ? "active" : "")" asp-controller="Device" asp-action="Index">
-                <i class="bi bi-cpu"></i>
+                <span class="material-symbols-outlined">memory</span>
                 <span>设备控制</span>
             </a>
             <a class="nav-link @(currentController == "CentralRouter" ? "active" : "")" asp-controller="CentralRouter" asp-action="Index">
-                <i class="bi bi-diagram-3"></i>
+                <span class="material-symbols-outlined">account_tree</span>
                 <span>中央路由看板</span>
             </a>
             <a class="nav-link @(currentController == "ConnectState" ? "active" : "")" asp-controller="ConnectState" asp-action="Index">
-                <i class="bi bi-wifi"></i>
+                <span class="material-symbols-outlined">wifi</span>
                 <span>连接状态</span>
             </a>
 
@@ -100,18 +109,18 @@
                 <div class="nav-section-title">系统设置</div>
             </div>
             <a class="nav-link @(currentController == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">
-                <i class="bi bi-gear"></i>
+                <span class="material-symbols-outlined">settings</span>
                 <span>配置中心</span>
             </a>
             <a class="nav-link @(currentController == "MqttSettings" ? "active" : "")" asp-controller="MqttSettings" asp-action="Index">
-                <i class="bi bi-broadcast"></i>
+                <span class="material-symbols-outlined">cell_tower</span>
                 <span>MQTT 配置</span>
             </a>
         </nav>
-        
+
         <!-- 侧边栏折叠按钮 -->
         <button class="sidebar-toggle" id="sidebar-toggle" title="折叠侧边栏">
-            <i class="bi bi-chevron-left"></i>
+            <span class="material-symbols-outlined">chevron_left</span>
         </button>
     </aside>
 
@@ -121,25 +130,29 @@
         <header class="top-navbar">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="/"><i class="bi bi-house"></i></a></li>
+                    <li class="breadcrumb-item"><a href="/"><span class="material-symbols-outlined" style="font-size: 1.1rem;">home</span></a></li>
                     @if (!string.IsNullOrEmpty(currentController) && currentController != "Home")
                     {
+                        @if (!string.IsNullOrEmpty(breadcrumbSectionTitle))
+                        {
+                            <li class="breadcrumb-item">@breadcrumbSectionTitle</li>
+                        }
                         <li class="breadcrumb-item active">@ViewData["Title"]</li>
                     }
                 </ol>
             </nav>
             <div class="navbar-actions">
                 <button class="btn-icon" title="切换主题" onclick="toggleTheme()">
-                    <i id="theme-icon" class="bi bi-moon"></i>
+                    <span id="theme-icon" class="material-symbols-outlined">dark_mode</span>
                 </button>
                 <button class="btn-icon" title="刷新" onclick="location.reload()">
-                    <i class="bi bi-arrow-clockwise"></i>
+                    <span class="material-symbols-outlined">refresh</span>
                 </button>
                 <button class="btn-icon" title="全屏" onclick="toggleFullscreen()">
-                    <i class="bi bi-fullscreen"></i>
+                    <span class="material-symbols-outlined">fullscreen</span>
                 </button>
                 <button class="btn-icon d-lg-none" onclick="toggleSidebar()">
-                    <i class="bi bi-list"></i>
+                    <span class="material-symbols-outlined">menu</span>
                 </button>
             </div>
         </header>
@@ -149,14 +162,14 @@
             @if (TempData["Success"] != null)
             {
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+                    <span class="material-symbols-outlined" style="margin-right: 8px;">check_circle</span>@TempData["Success"]
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             }
             @if (TempData["Error"] != null)
             {
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+                    <span class="material-symbols-outlined" style="margin-right: 8px;">error</span>@TempData["Error"]
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             }
