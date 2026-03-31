@@ -6,7 +6,7 @@
         <strong>申领跟踪</strong>
         <a asp-controller="Apply" asp-action="Index" class="btn btn-sm btn-outline-primary">查看全部</a>
     </div>
-    <div class="card-body">
+    <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-striped table-hover">
                 <thead>
@@ -98,8 +98,12 @@
 
         @if (!Model.Any())
         {
-            <div class="text-center text-muted py-4">
-                暂无申领记录
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <span class="material-symbols-outlined">description</span>
+                </div>
+                <h5>暂无申领记录</h5>
+                <p>系统会在库存不足时自动生成申领单</p>
             </div>
         }
     </div>

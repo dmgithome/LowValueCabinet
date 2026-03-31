@@ -114,7 +114,7 @@
                 <div class="card-header">
                     <h5 class="mb-0">货位列表 (@Model.Weights.Count 个)</h5>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-striped">
                             <thead>
@@ -194,8 +194,12 @@
 
                     @if (!Model.Weights.Any())
                     {
-                        <div class="text-center text-muted py-4">
-                            暂无货位数据
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <span class="material-symbols-outlined">location_on</span>
+                            </div>
+                            <h5>暂无货位数据</h5>
+                            <p>该货柜下尚未配置货位</p>
                         </div>
                     }
                 </div>

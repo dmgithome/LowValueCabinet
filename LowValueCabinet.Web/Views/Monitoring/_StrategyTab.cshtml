@@ -272,8 +272,12 @@
 
         @if (!Model.StrategyItems.Any())
         {
-            <div class="text-center text-muted py-4">
-                暂无监控策略配置
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <span class="material-symbols-outlined">tune</span>
+                </div>
+                <h5>暂无监控策略配置</h5>
+                <p>添加监控策略以自动跟踪库存变化</p>
             </div>
         }
     </div>

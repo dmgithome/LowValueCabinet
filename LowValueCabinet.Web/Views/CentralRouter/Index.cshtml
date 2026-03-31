@@ -23,13 +23,13 @@
     @if (!string.IsNullOrWhiteSpace(Model.Error))
     {
         <div class="alert alert-warning">
-            <i class="bi bi-exclamation-triangle me-2"></i>@Model.Error
+            <span class="material-symbols-outlined" style="font-size:1rem">warning</span> @Model.Error
         </div>
     }
     else if (!string.IsNullOrWhiteSpace(Model.Notice))
     {
         <div class="alert alert-info">
-            <i class="bi bi-info-circle me-2"></i>@Model.Notice
+            <span class="material-symbols-outlined" style="font-size:1rem">info</span> @Model.Notice
         </div>
     }
 

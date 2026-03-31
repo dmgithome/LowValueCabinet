@@ -14,7 +14,7 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header">
-                <i class="bi bi-inbox me-2"></i>货柜信息
+                <span class="material-symbols-outlined" style="font-size:1rem">inbox</span> 货柜信息
             </div>
             <div class="card-body">
                 <form asp-action="Edit" method="post" id="cabinetForm">
@@ -40,7 +40,7 @@
                             <div class="input-group">
                                 <input asp-for="SdCode" class="form-control" id="sdCodeInput" placeholder="从右侧选择或手动输入" />
                                 <button type="button" class="btn btn-outline-secondary" onclick="clearDeviceInfo()" title="清空">
-                                    <i class="bi bi-x-lg"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">close</span>
                                 </button>
                             </div>
                             <small class="text-muted">设备的唯一标识，用于 MQTT 通信</small>
@@ -77,10 +77,10 @@
 
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-check-lg me-1"></i>保存
+                            <span class="material-symbols-outlined" style="font-size:1rem">check</span> 保存
                         </button>
                         <a asp-action="Index" asp-route-cabinetGroupId="@Model.CabinetGroupId" class="btn btn-secondary">
-                            <i class="bi bi-x-lg me-1"></i>取消
+                            <span class="material-symbols-outlined" style="font-size:1rem">close</span> 取消
                         </a>
                     </div>
                 </form>
@@ -92,19 +92,19 @@
     <div class="col-lg-5">
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span><i class="bi bi-broadcast me-2"></i>设备发现</span>
+                <span><span class="material-symbols-outlined" style="font-size:1rem">sensors</span> 设备发现</span>
                 <div class="btn-group btn-group-sm device-discovery-actions">
                     <button type="button" class="btn btn-primary" onclick="discoverDevices('mesh')" id="discoverMeshBtn">
-                        <i class="bi bi-wifi me-1"></i>Mesh发现
+                        <span class="material-symbols-outlined" style="font-size:1rem">wifi</span> Mesh发现
                     </button>
                     <button type="button" class="btn btn-outline-primary" onclick="discoverDevices('compat')" id="discoverCompatBtn" title="只发送 TopCommand">
-                        <i class="bi bi-shield-check me-1"></i>兼容发现
+                        <span class="material-symbols-outlined" style="font-size:1rem">verified_user</span> 兼容发现
                     </button>
                     <button type="button" class="btn btn-outline-secondary" onclick="refreshDeviceList()">
-                        <i class="bi bi-arrow-clockwise"></i>
+                        <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
                     </button>
                     <button type="button" class="btn btn-outline-danger" onclick="clearDeviceList()">
-                        <i class="bi bi-trash"></i>
+                        <span class="material-symbols-outlined" style="font-size:1rem">delete</span>
                     </button>
                 </div>
             </div>
@@ -139,7 +139,7 @@
                                         </div>
                                         @if (!device.IsUsed || isCurrentDevice)
                                         {
-                                            <i class="bi bi-chevron-right @(isCurrentDevice ? "text-white-50" : "text-muted")"></i>
+                                            <span class="material-symbols-outlined @(isCurrentDevice ? "text-white-50" : "text-muted")" style="font-size:1rem">chevron_right</span>
                                         }
                                     </div>
                                 </a>
@@ -149,7 +149,7 @@
                     else
                     {
                         <div class="empty-state py-4">
-                            <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                            <span class="material-symbols-outlined">sensors</span>
                             <h6 class="mt-2">暂无发现的设备</h6>
                             <p class="text-muted small">点击上方发现按钮获取在线设备</p>
                         </div>
@@ -159,7 +159,7 @@
         </div>
 
         <div class="alert alert-info mt-3">
-            <i class="bi bi-info-circle me-2"></i>
+            <span class="material-symbols-outlined" style="font-size:1rem">info</span> 
             <strong>提示：</strong>Mesh发现只发送 Mesh 广播命令；兼容发现只发送 TopCommand（两者完全区分）。
         </div>
     </div>
@@ -171,8 +171,8 @@
 
         function getDiscoverButtonLabel(mode) {
             return mode === 'compat'
-                ? '<i class="bi bi-shield-check me-1"></i>兼容发现'
-                : '<i class="bi bi-wifi me-1"></i>Mesh发现';
+                ? '<span class="material-symbols-outlined" style="font-size:1rem">verified_user</span> 兼容发现'
+                : '<span class="material-symbols-outlined" style="font-size:1rem">wifi</span> Mesh发现';
         }
 
         function resetDiscoverButtons() {
@@ -232,7 +232,7 @@
                     if (devices.length === 0) {
                         container.innerHTML = `
                             <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <span class="material-symbols-outlined">sensors</span>
                                 <h6 class="mt-2">暂无发现的设备</h6>
                                 <p class="text-muted small">点击上方发现按钮获取在线设备</p>
                             </div>`;
@@ -247,7 +247,7 @@
                         var badge = isCurrentDevice ? '<span class="badge bg-success ms-2">当前绑定</span>' :
                                    (device.isUsed ? '<span class="badge bg-secondary ms-2">已使用</span>' : '');
                         var chevron = (!device.isUsed || isCurrentDevice) ?
-                            `<i class="bi bi-chevron-right ${isCurrentDevice ? 'text-white-50' : 'text-muted'}"></i>` : '';
+                            `<span class="material-symbols-outlined ${isCurrentDevice ? 'text-white-50' : 'text-muted'}" style="font-size:1rem">chevron_right</span>` : '';
                         var typeText = device.deviceType === 1 ? 'RFID柜' : device.deviceType === 2 ? '智能货架' : '未知';
                         var textClass = isCurrentDevice ? 'text-white-50' : 'text-muted';
 

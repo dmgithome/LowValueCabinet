@@ -26,10 +26,13 @@ public class LayoutDataFilter : IAsyncActionFilter
             .Where(c => c.Key == SystemConfigKeys.UiDebugPanelEnabled)
             .Select(c => c.BoolValue)
             .FirstOrDefaultAsync() ?? false;
+        var sidebarDesktopState = SidebarState.NormalizeDesktopState(
+            context.HttpContext.Request.Cookies[SidebarState.DesktopCookieName]);
 
         if (context.Controller is Controller controller)
         {
             controller.ViewData["DebugPanelEnabled"] = debugPanelEnabled;
+            controller.ViewData["SidebarDesktopState"] = sidebarDesktopState;
         }
 
         await next();

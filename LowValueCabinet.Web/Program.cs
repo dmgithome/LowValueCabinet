@@ -49,15 +49,11 @@ builder.Services.Configure<ConnectionStringsOptions>(
     // ========================================
     // 服务注册
     // ========================================
-    var mvcBuilder = builder.Services.AddControllersWithViews(options =>
+    builder.Services.AddControllersWithViews(options =>
     {
         options.Filters.Add<LowValueCabinet.Web.Common.LayoutDataFilter>();
     });
     builder.Services.AddRazorPages();
-    if (builder.Environment.IsDevelopment())
-    {
-        mvcBuilder.AddRazorRuntimeCompilation();
-    }
 
     // 业务服务
     builder.Services.AddScoped<IMonitoringPoolService, MonitoringPoolService>();

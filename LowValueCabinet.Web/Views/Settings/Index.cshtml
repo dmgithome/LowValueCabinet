@@ -301,8 +301,12 @@
 
                     @if (!Model.SystemConfigs.Any())
                     {
-                        <div class="text-center text-muted py-4">
-                            暂无系统配置
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <span class="material-symbols-outlined">settings</span>
+                            </div>
+                            <h5>暂无系统配置</h5>
+                            <p>系统配置项将在此显示</p>
                         </div>
                     }
                 </div>

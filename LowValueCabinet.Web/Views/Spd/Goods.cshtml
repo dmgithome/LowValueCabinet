@@ -39,7 +39,7 @@
 </div>
 
 <div class="card">
-    <div class="card-body">
+    <div class="card-body p-0" id="goodsTableRegion">
         <div class="table-responsive">
             <table class="table table-striped table-hover">
                 <thead>
@@ -81,8 +81,12 @@
 
         @if (!Model.Any())
         {
-            <div class="text-center text-muted py-4">
-                暂无商品数据
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                </div>
+                <h5>暂无商品数据</h5>
+                <p>请点击"增量同步"或"全量同步"从 SPD 拉取商品</p>
             </div>
         }
 
@@ -117,10 +121,13 @@
             const incrementalButton = document.getElementById("syncGoodsIncrementalBtn");
             const fullButton = document.getElementById("syncAllGoodsBtn");
             const alertBox = document.getElementById("goodsSyncResultAlert");
+            const tableRegion = document.getElementById("goodsTableRegion");
 
-            if (!incrementalButton || !fullButton || !alertBox) {
+            if (!incrementalButton || !fullButton || !alertBox || !tableRegion) {
                 return;
             }
+
+            const tableRegionMarkup = tableRegion.innerHTML;
 
             const showAlert = (message, type) => {
                 alertBox.className = `alert alert-${type}`;
@@ -132,9 +139,58 @@
                 fullButton.disabled = busy;
             };
 
+            const renderLoadingState = () => {
+                tableRegion.setAttribute("aria-busy", "true");
+                tableRegion.innerHTML = `
+                    <div class="sync-loading-panel">
+                        <div class="sync-loading-summary">
+                            <div class="skeleton skeleton-card"></div>
+                            <div class="skeleton skeleton-card"></div>
+                        </div>
+                        <div class="sync-loading-table">
+                            <div class="sync-loading-row">
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                            </div>
+                            <div class="sync-loading-row">
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                            </div>
+                            <div class="sync-loading-row">
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                            </div>
+                        </div>
+                    </div>`;
+            };
+
+            const restoreTableRegion = () => {
+                tableRegion.innerHTML = tableRegionMarkup;
+                tableRegion.removeAttribute("aria-busy");
+                if (typeof window.initTableScrollHints === "function") {
+                    window.initTableScrollHints(tableRegion);
+                }
+            };
+
             const runSync = async (url, pendingMessage, successPrefix) => {
                 setBusy(true);
                 showAlert(pendingMessage, "info");
+                renderLoadingState();
 
                 try {
                     const response = await fetch(url, {
@@ -160,11 +216,12 @@
                     showAlert(`${successPrefix}：${message}`, "success");
 
                     window.setTimeout(() => {
-                        window.location.reload();
+                        window.refreshCurrentPage();
                     }, 800);
                 } catch (error) {
                     const message = error instanceof Error ? error.message : "未知错误";
                     showAlert(`同步失败：${message}`, "danger");
+                    restoreTableRegion();
                 } finally {
                     setBusy(false);
                 }

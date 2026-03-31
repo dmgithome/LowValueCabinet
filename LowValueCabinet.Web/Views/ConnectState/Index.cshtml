@@ -13,7 +13,7 @@
     <form method="post" asp-action="RunCheck">
         @Html.AntiForgeryToken()
         <button type="submit" class="btn btn-primary">
-            <i class="bi bi-arrow-clockwise me-1"></i>执行检测
+            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span> 执行检测
         </button>
     </form>
 </div>
@@ -23,7 +23,7 @@
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <i class="bi bi-inbox me-2"></i>货柜状态
+                <span class="material-symbols-outlined" style="font-size:1rem">inbox</span> 货柜状态
             </div>
             <div class="card-body">
                 <div class="row text-center">
@@ -54,7 +54,7 @@
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <i class="bi bi-geo-alt me-2"></i>货位状态
+                <span class="material-symbols-outlined" style="font-size:1rem">location_on</span> 货位状态
             </div>
             <div class="card-body">
                 <div class="row text-center">
@@ -110,7 +110,7 @@
         <!-- 货柜列表 -->
         <div class="tab-pane fade show active" id="cabinets" role="tabpanel">
             <div class="card border-top-0 rounded-top-0">
-                <div class="card-body">
+                <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-striped table-hover">
                             <thead>
@@ -152,8 +152,12 @@
 
                     @if (!Model.CabinetStates.Any())
                     {
-                        <div class="text-center text-muted py-4">
-                            暂无货柜数据
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <span class="material-symbols-outlined">inbox</span>
+                            </div>
+                            <h5>暂无货柜数据</h5>
+                            <p>请先创建货柜并绑定设备</p>
                         </div>
                     }
                 </div>
@@ -163,7 +167,7 @@
         <!-- 货位列表 -->
         <div class="tab-pane fade" id="weights" role="tabpanel">
             <div class="card border-top-0 rounded-top-0">
-                <div class="card-body">
+                <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-striped table-hover">
                             <thead>
@@ -205,8 +209,12 @@
 
                     @if (!Model.WeightStates.Any())
                     {
-                        <div class="text-center text-muted py-4">
-                            暂无货位数据
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <span class="material-symbols-outlined">location_on</span>
+                            </div>
+                            <h5>暂无货位数据</h5>
+                            <p>请先创建货位并绑定传感器</p>
                         </div>
                     }
                 </div>

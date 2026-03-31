@@ -38,21 +38,21 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="lightOn" value="true" />
                         <button type="submit" class="btn btn-warning me-2">
-                            <i class="bi bi-lightbulb"></i> 全部亮屏
+                            <span class="material-symbols-outlined" style="font-size:1rem">lightbulb</span> 全部亮屏
                         </button>
                     </form>
                     <form method="post" asp-action="SetAllBackLight" class="d-inline">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="lightOn" value="false" />
                         <button type="submit" class="btn btn-secondary me-2">
-                            <i class="bi bi-lightbulb-off"></i> 全部息屏
+                            <span class="material-symbols-outlined" style="font-size:1rem">lightbulb</span> 全部息屏
                         </button>
                     </form>
                     <form method="post" asp-action="RebootAll" class="d-inline"
                           onsubmit="return confirm('确定要重启所有货柜吗？这可能会导致短暂的服务中断。');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn btn-danger">
-                            <i class="bi bi-arrow-clockwise"></i> 全部重启
+                            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span> 全部重启
                         </button>
                     </form>
                 </div>
@@ -64,21 +64,21 @@
 <div class="row g-4 mb-4">
     <div class="col-xl-4 col-md-6">
         <div class="stat-card primary">
-            <div class="stat-icon"><i class="bi bi-inbox"></i></div>
+            <div class="stat-icon"><span class="material-symbols-outlined">inbox</span></div>
             <div class="stat-value">@Model.Count()</div>
             <div class="stat-label">货柜总数</div>
         </div>
     </div>
     <div class="col-xl-4 col-md-6">
         <div class="stat-card success">
-            <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+            <div class="stat-icon"><span class="material-symbols-outlined">check_circle</span></div>
             <div class="stat-value">@Model.Count(c => c.Desc == "正常" || string.IsNullOrEmpty(c.Desc))</div>
             <div class="stat-label">正常</div>
         </div>
     </div>
     <div class="col-xl-4 col-md-6">
         <div class="stat-card danger">
-            <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-icon"><span class="material-symbols-outlined">warning</span></div>
             <div class="stat-value">@Model.Count(c => c.Desc == "异常")</div>
             <div class="stat-label">异常</div>
         </div>
@@ -133,7 +133,7 @@
                                             <input type="hidden" name="cabinetId" value="@cabinet.Id" />
                                             <input type="hidden" name="lightOn" value="true" />
                                             <button type="submit" class="btn btn-outline-warning" title="亮屏">
-                                                <i class="bi bi-lightbulb"></i>
+                                                <span class="material-symbols-outlined" style="font-size:1rem">lightbulb</span>
                                             </button>
                                         </form>
                                         <form method="post" asp-action="SetBackLight" class="d-inline">
@@ -141,7 +141,7 @@
                                             <input type="hidden" name="cabinetId" value="@cabinet.Id" />
                                             <input type="hidden" name="lightOn" value="false" />
                                             <button type="submit" class="btn btn-outline-secondary" title="息屏">
-                                                <i class="bi bi-lightbulb-off"></i>
+                                                <span class="material-symbols-outlined" style="font-size:1rem">lightbulb</span>
                                             </button>
                                         </form>
                                         <form method="post" asp-action="SetCabinetScreen" class="d-inline">
@@ -166,7 +166,7 @@
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="cabinetId" value="@cabinet.Id" />
                                             <button type="submit" class="btn btn-outline-info" title="重发货位信息">
-                                                <i class="bi bi-broadcast"></i>
+                                                <span class="material-symbols-outlined">sensors</span>
                                             </button>
                                         </form>
                                         <form method="post" asp-action="Reboot" class="d-inline"
@@ -174,7 +174,7 @@
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="cabinetId" value="@cabinet.Id" />
                                             <button type="submit" class="btn btn-outline-danger" title="重启">
-                                                <i class="bi bi-arrow-clockwise"></i>
+                                                <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
                                             </button>
                                         </form>
                                     </div>
@@ -187,8 +187,12 @@
 
             @if (!Model.Any())
             {
-                <div class="text-center text-muted py-4">
-                    暂无货柜数据
+                <div class="empty-state">
+                    <div class="empty-state-icon">
+                        <span class="material-symbols-outlined">memory</span>
+                    </div>
+                    <h5>暂无货柜数据</h5>
+                    <p>请先创建货柜并绑定设备</p>
                 </div>
             }
         </div>

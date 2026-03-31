@@ -260,7 +260,7 @@
 
                     showAlert(data.message || '已重置为待申领状态', 'success');
                     window.setTimeout(() => {
-                        window.location.reload();
+                        window.refreshCurrentPage();
                     }, 800);
                 } catch (error) {
                     const message = error instanceof Error ? error.message : '未知错误';

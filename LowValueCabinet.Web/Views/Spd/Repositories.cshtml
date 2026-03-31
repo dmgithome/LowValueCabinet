@@ -38,19 +38,71 @@
         (() => {
             const button = document.getElementById("syncRepositoriesBtn");
             const alertBox = document.getElementById("syncResultAlert");
+            const tableRegion = document.getElementById("repositoriesTableRegion");
 
-            if (!button || !alertBox) {
+            if (!button || !alertBox || !tableRegion) {
                 return;
             }
+
+            const tableRegionMarkup = tableRegion.innerHTML;
 
             const showAlert = (message, type) => {
                 alertBox.className = `alert alert-${type}`;
                 alertBox.textContent = message;
             };
 
+            const renderLoadingState = () => {
+                tableRegion.setAttribute("aria-busy", "true");
+                tableRegion.innerHTML = `
+                    <div class="sync-loading-panel">
+                        <div class="sync-loading-summary">
+                            <div class="skeleton skeleton-card"></div>
+                            <div class="skeleton skeleton-card"></div>
+                        </div>
+                        <div class="sync-loading-table">
+                            <div class="sync-loading-row repositories">
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                            </div>
+                            <div class="sync-loading-row repositories">
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                            </div>
+                            <div class="sync-loading-row repositories">
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text"></div>
+                                <div class="skeleton skeleton-text short"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                                <div class="skeleton skeleton-text medium"></div>
+                            </div>
+                        </div>
+                    </div>`;
+            };
+
+            const restoreTableRegion = () => {
+                tableRegion.innerHTML = tableRegionMarkup;
+                tableRegion.removeAttribute("aria-busy");
+                if (typeof window.initTableScrollHints === "function") {
+                    window.initTableScrollHints(tableRegion);
+                }
+            };
+
             button.addEventListener("click", async () => {
                 button.disabled = true;
                 showAlert("正在同步仓库，请稍候...", "info");
+                renderLoadingState();
 
                 try {
                     const response = await fetch("/api/SpdApi/sync-repositories", {
@@ -76,11 +128,12 @@
                     showAlert(message, "success");
 
                     window.setTimeout(() => {
-                        window.location.reload();
+                        window.refreshCurrentPage();
                     }, 800);
                 } catch (error) {
                     const message = error instanceof Error ? error.message : "未知错误";
                     showAlert(`仓库同步失败：${message}`, "danger");
+                    restoreTableRegion();
                 } finally {
                     button.disabled = false;
                 }
@@ -90,7 +143,7 @@
 }
 
 <div class="card">
-    <div class="card-body">
+    <div class="card-body p-0" id="repositoriesTableRegion">
         <div class="table-responsive">
             <table class="table table-striped table-hover">
                 <thead>
@@ -123,8 +176,12 @@
 
         @if (!Model.Any())
         {
-            <div class="text-center text-muted py-4">
-                暂无仓库数据，请点击"立即同步"
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <span class="material-symbols-outlined">warehouse</span>
+                </div>
+                <h5>暂无仓库数据</h5>
+                <p>请点击"立即同步"从 SPD 拉取仓库树</p>
             </div>
         }
     </div>

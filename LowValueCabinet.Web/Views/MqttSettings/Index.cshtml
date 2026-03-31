@@ -16,11 +16,11 @@
         <form method="post" asp-action="Reconnect" class="d-inline">
             @Html.AntiForgeryToken()
             <button type="submit" class="btn btn-warning">
-                <i class="bi bi-arrow-clockwise me-1"></i>重新连接
+                <span class="material-symbols-outlined" style="font-size:1rem">refresh</span> 重新连接
             </button>
         </form>
         <button type="button" class="btn btn-outline-secondary ms-2" onclick="refreshStatus()">
-            <i class="bi bi-arrow-repeat me-1"></i>刷新状态
+            <span class="material-symbols-outlined" style="font-size:1rem">sync</span> 刷新状态
         </button>
     </div>
 </div>
@@ -182,7 +182,7 @@
                                                 <input type="text" name="localHostIp" id="localHostIp" class="form-control"
                                                        value="@(Model.Settings.LocalHostIp ?? Model.DetectedLocalIp)" placeholder="如 192.168.1.10" required />
                                                 <button type="button" class="btn btn-outline-secondary" onclick="detectLocalIp()">
-                                                    <i class="bi bi-arrow-repeat"></i> 自动检测
+                                                    <span class="material-symbols-outlined" style="font-size:1rem">sync</span> 自动检测
                                                 </button>
                                             </div>
                                             <small class="text-muted">用于路由表注册，节点标识将取该 IP 对应网口的 MAC</small>
@@ -245,7 +245,7 @@
 
                         <div class="mt-3">
                             <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-check-lg"></i> 保存配置
+                                <span class="material-symbols-outlined" style="font-size:1rem">check</span> 保存配置
                             </button>
                         </div>
                     </form>

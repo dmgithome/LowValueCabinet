@@ -280,6 +280,17 @@
         initPanel();
     });
 
+    window.addEventListener("lvc:page-loaded", function () {
+        const enabled = document.body?.dataset?.debugPanelEnabled === "true";
+        window.dispatchEvent(new CustomEvent("lvc-debug-panel-system-toggle", {
+            detail: { enabled: enabled }
+        }));
+
+        if (enabled) {
+            appendRow("PAGE", `页面: ${window.location.pathname}${window.location.search}`, "页面级刷新完成");
+        }
+    });
+
     function summarizeFormData(formData) {
         const items = [];
 

@@ -29,11 +29,11 @@
             @if (ViewBag.SelectedCabinetId != null)
             {
                 <a asp-action="Create" asp-route-cabinetId="@ViewBag.SelectedCabinetId" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-1"></i>新增货位
+                    <span class="material-symbols-outlined" style="font-size:1rem">add</span> 新增货位
                 </a>
             }
             <a asp-controller="Cabinets" asp-action="Index" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1"></i>返回货柜
+                <span class="material-symbols-outlined" style="font-size:1rem">arrow_back</span> 返回货柜
             </a>
         </div>
     </div>
@@ -48,7 +48,7 @@
             <div class="card-body py-2">
                 <form method="get" class="row g-2 align-items-center">
                     <div class="col-auto">
-                        <label class="form-label mb-0 me-2"><i class="bi bi-funnel me-1"></i>筛选：</label>
+                        <label class="form-label mb-0 me-2"><span class="material-symbols-outlined" style="font-size:1rem">filter_alt</span> 筛选：</label>
                     </div>
                     <div class="col-auto">
                         <select name="cabinetId" asp-items="@ViewBag.Cabinets" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -60,7 +60,7 @@
                     </div>
                     <div class="col-auto">
                         <button type="submit" class="btn btn-sm btn-outline-primary">
-                            <i class="bi bi-search me-1"></i>查询
+                            <span class="material-symbols-outlined" style="font-size:1rem">search</span> 查询
                         </button>
                     </div>
                 </form>
@@ -70,7 +70,7 @@
         <!-- 货位列表 -->
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-grid-3x3 me-2"></i>货位列表</span>
+                <span><span class="material-symbols-outlined" style="font-size:1rem">grid_view</span> 货位列表</span>
                 <span class="badge bg-secondary">共 @Model.TotalCount 个货位</span>
             </div>
             <div class="card-body p-0">
@@ -119,7 +119,7 @@
                                             @if (item.WarnLimit > 0 && item.Total <= item.WarnLimit)
                                             {
                                                 <span class="badge bg-danger">
-                                                    <i class="bi bi-exclamation-triangle me-1"></i>@item.Total / @item.WarnLimit
+                                                    <span class="material-symbols-outlined" style="font-size:1rem">warning</span> @item.Total / @item.WarnLimit
                                                 </span>
                                             }
                                             else
@@ -130,31 +130,31 @@
                                         <td>
                                             @if (item.State)
                                             {
-                                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>启用</span>
+                                                <span class="badge bg-success"><span class="material-symbols-outlined" style="font-size:1rem">check_circle</span> 启用</span>
                                             }
                                             else
                                             {
-                                                <span class="badge bg-secondary"><i class="bi bi-pause-circle me-1"></i>停用</span>
+                                                <span class="badge bg-secondary"><span class="material-symbols-outlined" style="font-size:1rem">pause_circle</span> 停用</span>
                                             }
                                         </td>
                                         <td>
                                             <div class="btn-group btn-group-sm">
                                                 <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-primary" title="编辑">
-                                                    <i class="bi bi-pencil"></i>
+                                                    <span class="material-symbols-outlined" style="font-size:1rem">edit</span>
                                                 </a>
                                                 @if (!string.IsNullOrEmpty(item.SubCode) && item.SubCode != "000-000")
                                                 {
                                                     <form asp-action="Unbind" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定解绑此货位吗？');">
                                                         @Html.AntiForgeryToken()
                                                         <button type="submit" class="btn btn-outline-warning" title="解绑">
-                                                            <i class="bi bi-link-45deg"></i>
+                                                            <span class="material-symbols-outlined" style="font-size:1rem">link_off</span>
                                                         </button>
                                                     </form>
                                                 }
                                                 <form asp-action="Delete" asp-route-id="@item.Id" asp-route-cabinetId="@ViewBag.SelectedCabinetId" method="post" class="d-inline" onsubmit="return confirm('确定删除此货位吗？');">
                                                     @Html.AntiForgeryToken()
                                                     <button type="submit" class="btn btn-outline-danger" title="删除">
-                                                        <i class="bi bi-trash"></i>
+                                                        <span class="material-symbols-outlined" style="font-size:1rem">delete</span>
                                                     </button>
                                                 </form>
                                             </div>
@@ -168,7 +168,7 @@
                 else
                 {
                     <div class="empty-state py-5">
-                        <i class="bi bi-grid-3x3" style="font-size: 3rem;"></i>
+                        <span class="material-symbols-outlined">grid_view</span>
                         <h5 class="mt-3">暂无货位</h5>
                         <p class="text-muted">
                             @if (ViewBag.SelectedCabinetId != null)
@@ -191,12 +191,12 @@
                         <ul class="pagination pagination-sm justify-content-center mb-0">
                             <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
                                 <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="1">
-                                    <i class="bi bi-chevron-double-left"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">first_page</span>
                                 </a>
                             </li>
                             <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
                                 <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex - 1)">
-                                    <i class="bi bi-chevron-left"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">chevron_left</span>
                                 </a>
                             </li>
                             <li class="page-item disabled">
@@ -204,12 +204,12 @@
                             </li>
                             <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
                                 <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@(Model.PageIndex + 1)">
-                                    <i class="bi bi-chevron-right"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">chevron_right</span>
                                 </a>
                             </li>
                             <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
                                 <a class="page-link" asp-action="Index" asp-route-cabinetId="@ViewBag.SelectedCabinetId" asp-route-subCode="@ViewBag.SubCode" asp-route-pageIndex="@Model.TotalPages">
-                                    <i class="bi bi-chevron-double-right"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">last_page</span>
                                 </a>
                             </li>
                         </ul>
@@ -226,18 +226,18 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <div class="d-flex align-items-center gap-2">
-                        <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                        <span><span class="material-symbols-outlined" style="font-size:1rem">sensors</span> 货位发现</span>
                         <span class="badge bg-secondary" id="discoveredCountBadge">共 @discoveredWeights.Count 个</span>
                     </div>
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
-                            <i class="bi bi-search me-1"></i>扫描
+                            <span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描
                         </button>
                         <button type="button" class="btn btn-outline-secondary" onclick="refreshWeightList()">
-                            <i class="bi bi-arrow-clockwise"></i>
+                            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
                         </button>
                         <button type="button" class="btn btn-outline-danger" onclick="clearWeightList()">
-                            <i class="bi bi-trash"></i>
+                            <span class="material-symbols-outlined" style="font-size:1rem">delete</span>
                         </button>
                     </div>
                 </div>
@@ -280,7 +280,7 @@
                         else
                         {
                             <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <span class="material-symbols-outlined">sensors</span>
                                 <h6 class="mt-2">暂无发现的货位</h6>
                                 <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
                             </div>
@@ -294,14 +294,14 @@
                             <label class="form-check-label" for="selectAll">全选</label>
                         </div>
                         <button type="button" class="btn btn-sm btn-success" onclick="batchAddWeights()" id="batchAddBtn">
-                            <i class="bi bi-plus-lg me-1"></i>批量添加
+                            <span class="material-symbols-outlined" style="font-size:1rem">add</span> 批量添加
                         </button>
                     </div>
                 </div>
             </div>
 
             <div class="alert alert-info mt-3">
-                <i class="bi bi-info-circle me-2"></i>
+                <span class="material-symbols-outlined" style="font-size:1rem">info</span> 
                 <strong>提示：</strong>点击"扫描"按钮后，系统会向货柜发送获取货位列表命令。勾选需要添加的货位，点击"批量添加"即可快速创建。
             </div>
         }
@@ -310,11 +310,11 @@
             <div class="card">
                 <div class="card-body">
                     <div class="empty-state py-4">
-                        <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
+                        <span class="material-symbols-outlined text-warning">warning</span>
                         <h6 class="mt-2">货柜未绑定设备</h6>
                         <p class="text-muted small">请先为货柜绑定设备 MAC 地址</p>
                         <a asp-controller="Cabinets" asp-action="Edit" asp-route-id="@currentCabinet.Id" class="btn btn-sm btn-primary">
-                            <i class="bi bi-pencil me-1"></i>编辑货柜
+                            <span class="material-symbols-outlined" style="font-size:1rem">edit</span> 编辑货柜
                         </a>
                     </div>
                 </div>
@@ -325,7 +325,7 @@
             <div class="card">
                 <div class="card-body">
                     <div class="empty-state py-4">
-                        <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                        <span class="material-symbols-outlined">inbox</span>
                         <h6 class="mt-2">请选择货柜</h6>
                         <p class="text-muted small">从左侧筛选器选择一个货柜以查看货位发现功能</p>
                     </div>
@@ -369,18 +369,18 @@
                         setTimeout(function() {
                             refreshWeightList();
                             btn.disabled = false;
-                            btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                         }, 3000);
                     } else {
                         alert('发现失败: ' + data.message);
                         btn.disabled = false;
-                        btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                        btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                     }
                 })
                 .catch(err => {
                     alert('请求失败: ' + err);
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                 });
         }
 
@@ -408,7 +408,7 @@
                     if (weights.length === 0) {
                         container.innerHTML = `
                             <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <span class="material-symbols-outlined">sensors</span>
                                 <h6 class="mt-2">暂无发现的货位</h6>
                                 <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
                             </div>`;
@@ -492,15 +492,15 @@
                 .then(data => {
                     alert(data.message);
                     if (data.success) {
-                        location.reload();
+                        window.refreshCurrentPage();
                     }
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>批量添加';
+                    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">add</span> 批量添加';
                 })
                 .catch(err => {
                     alert('请求失败: ' + err);
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>批量添加';
+                    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">add</span> 批量添加';
                 });
         }
 

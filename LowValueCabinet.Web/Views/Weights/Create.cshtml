@@ -22,7 +22,7 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header">
-                <i class="bi bi-grid-3x3 me-2"></i>货位信息
+                <span class="material-symbols-outlined" style="font-size:1rem">grid_view</span> 货位信息
             </div>
             <div class="card-body">
                 <form asp-action="Create" method="post" id="weightForm">
@@ -56,7 +56,7 @@
                                        pattern="([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"
                                        title="请输入标准 MAC 格式，例如：AA:BB:CC:DD:EE:FF" />
                                 <button type="button" class="btn btn-outline-secondary" onclick="clearSensorId()" title="清空">
-                                    <i class="bi bi-x-lg"></i>
+                                    <span class="material-symbols-outlined" style="font-size:1rem">close</span>
                                 </button>
                             </div>
                             <small class="text-muted">传感器唯一标识，必须是标准 MAC 格式（AA:BB:CC:DD:EE:FF）</small>
@@ -70,10 +70,10 @@
 
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-check-lg me-1"></i>保存
+                            <span class="material-symbols-outlined" style="font-size:1rem">check</span> 保存
                         </button>
                         <a asp-action="Index" asp-route-cabinetId="@Model.CabinetId" class="btn btn-secondary">
-                            <i class="bi bi-x-lg me-1"></i>取消
+                            <span class="material-symbols-outlined" style="font-size:1rem">close</span> 取消
                         </a>
                     </div>
                 </form>
@@ -87,13 +87,13 @@
         {
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-broadcast me-2"></i>货位发现</span>
+                    <span><span class="material-symbols-outlined" style="font-size:1rem">sensors</span> 货位发现</span>
                     <div class="btn-group btn-group-sm">
                         <button type="button" class="btn btn-primary" onclick="discoverWeights()" id="discoverBtn">
-                            <i class="bi bi-search me-1"></i>扫描
+                            <span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描
                         </button>
                         <button type="button" class="btn btn-outline-secondary" onclick="refreshWeightList()">
-                            <i class="bi bi-arrow-clockwise"></i>
+                            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
                         </button>
                     </div>
                 </div>
@@ -125,7 +125,7 @@
                                             </div>
                                             @if (!weight.IsUsed)
                                             {
-                                                <i class="bi bi-chevron-right text-muted"></i>
+                                                <span class="material-symbols-outlined text-muted" style="font-size:1rem">chevron_right</span>
                                             }
                                         </div>
                                     </a>
@@ -135,7 +135,7 @@
                         else
                         {
                             <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <span class="material-symbols-outlined">sensors</span>
                                 <h6 class="mt-2">暂无发现的货位</h6>
                                 <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
                             </div>
@@ -145,7 +145,7 @@
             </div>
 
             <div class="alert alert-info mt-3">
-                <i class="bi bi-info-circle me-2"></i>
+                <span class="material-symbols-outlined" style="font-size:1rem">info</span> 
                 <strong>提示：</strong>点击"扫描"按钮后，系统会向货柜发送获取货位列表命令。点击列表中的货位即可填充传感器 ID。
             </div>
         }
@@ -154,7 +154,7 @@
             <div class="card">
                 <div class="card-body">
                     <div class="empty-state py-4">
-                        <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
+                        <span class="material-symbols-outlined text-warning">warning</span>
                         <h6 class="mt-2">货柜未绑定设备</h6>
                         <p class="text-muted small">货柜未绑定设备 MAC 地址，无法发现货位</p>
                     </div>
@@ -208,18 +208,18 @@
                         setTimeout(function() {
                             refreshWeightList();
                             btn.disabled = false;
-                            btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                         }, 3000);
                     } else {
                         alert('发现失败: ' + data.message);
                         btn.disabled = false;
-                        btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                        btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                     }
                 })
                 .catch(err => {
                     alert('请求失败: ' + err);
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-search me-1"></i>扫描';
+                    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:1rem">search</span> 扫描';
                 });
         }
 
@@ -233,7 +233,7 @@
                     if (weights.length === 0) {
                         container.innerHTML = `
                             <div class="empty-state py-4">
-                                <i class="bi bi-broadcast" style="font-size: 2rem;"></i>
+                                <span class="material-symbols-outlined">sensors</span>
                                 <h6 class="mt-2">暂无发现的货位</h6>
                                 <p class="text-muted small">点击"扫描"按钮发现在线货位</p>
                             </div>`;
@@ -244,7 +244,7 @@
                     weights.forEach(function(weight) {
                         var disabled = weight.isUsed ? 'disabled' : '';
                         var badge = weight.isUsed ? '<span class="badge bg-secondary ms-2">已使用</span>' : '';
-                        var chevron = weight.isUsed ? '' : '<i class="bi bi-chevron-right text-muted"></i>';
+                        var chevron = weight.isUsed ? '' : '<span class="material-symbols-outlined text-muted" style="font-size:1rem">chevron_right</span>';
                         var subCodeInfo = weight.subCode ? ` | 编码: ${weight.subCode}` : '';
 
                         html += `

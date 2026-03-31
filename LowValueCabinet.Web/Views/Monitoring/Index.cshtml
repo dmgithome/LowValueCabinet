@@ -76,7 +76,7 @@
 
 @section Scripts {
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
+        function initializeMonitoringIndexPage() {
             const defaultActiveTab = '@Model.ActiveTab';
             const alertBox = document.getElementById('monitoringActionAlert');
 
@@ -652,7 +652,7 @@
 
                     showAlert(data.message || '申领单已创建', 'success');
                     window.setTimeout(() => {
-                        window.location.reload();
+                        window.refreshCurrentPage();
                     }, 800);
                 } catch (error) {
                     const message = error instanceof Error ? error.message : '未知错误';
@@ -661,6 +661,12 @@
                     button.disabled = false;
                 }
             });
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeMonitoringIndexPage, { once: true });
+        } else {
+            initializeMonitoringIndexPage();
+        }
     </script>
 }

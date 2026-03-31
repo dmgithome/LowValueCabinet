@@ -131,7 +131,7 @@
                 <div class="card-header">
                     <h5 class="mb-0">申领明细 (@Model.Items.Count 项)</h5>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-striped">
                             <thead>
@@ -201,8 +201,12 @@
 
                     @if (!Model.Items.Any())
                     {
-                        <div class="text-center text-muted py-4">
-                            暂无申领明细
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <span class="material-symbols-outlined">description</span>
+                            </div>
+                            <h5>暂无申领明细</h5>
+                            <p>该申领单尚未包含明细项</p>
                         </div>
                     }
                 </div>
@@ -269,9 +273,9 @@
                         const redirect = button.dataset.redirect;
                         window.setTimeout(() => {
                             if (redirect) {
-                                window.location.href = redirect;
+                                window.navigateWithinApp(redirect);
                             } else {
-                                window.location.reload();
+                                window.refreshCurrentPage();
                             }
                         }, 800);
                     } catch (error) {
@@ -296,7 +300,7 @@
 
                         showAlert(data.message || "已标记为已补货", "success");
                         window.setTimeout(() => {
-                            window.location.reload();
+                            window.refreshCurrentPage();
                         }, 800);
                     } catch (error) {
                         const message = error instanceof Error ? error.message : "未知错误";

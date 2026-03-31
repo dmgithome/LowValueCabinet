@@ -4,15 +4,60 @@
 @{
     ViewData["Title"] = "仪表盘";
 
-    // 获取统计数据
-    var cabinetGroupCount = await DbContext.CabinetGroups.CountAsync();
-    var cabinetCount = await DbContext.Cabinets.CountAsync();
-    var weightCount = await DbContext.Weights.CountAsync();
-    var goodsCount = await DbContext.Goods.CountAsync();
-    var applyOrderCount = await DbContext.ApplyOrders.CountAsync();
-    var pendingApplyCount = await DbContext.ApplyOrders.CountAsync(a => a.State == ApplyOrderState.Pending);
-    var alertCount = await DbContext.MonitoringItems.CountAsync(m => m.Severity != Severity.Normal);
-    var enabledWeightCount = await DbContext.Weights.CountAsync(w => w.State);
+    var hasPrefetchedDashboard =
+        ViewData["CabinetGroupCount"] is int &&
+        ViewData["CabinetCount"] is int &&
+        ViewData["WeightCount"] is int &&
+        ViewData["GoodsCount"] is int &&
+        ViewData["PendingApplyCount"] is int &&
+        ViewData["AlertCount"] is int &&
+        ViewData["EnabledWeightCount"] is int;
+
+    int cabinetGroupCount;
+    int cabinetCount;
+    int weightCount;
+    int goodsCount;
+    int pendingApplyCount;
+    int alertCount;
+    int enabledWeightCount;
+    List<(Guid Id, string Code, int CabinetGroupId, ApplyOrderState State, DateTime CreatedAt)> recentOrders;
+
+    if (hasPrefetchedDashboard)
+    {
+        cabinetGroupCount = (int)ViewData["CabinetGroupCount"]!;
+        cabinetCount = (int)ViewData["CabinetCount"]!;
+        weightCount = (int)ViewData["WeightCount"]!;
+        goodsCount = (int)ViewData["GoodsCount"]!;
+        pendingApplyCount = (int)ViewData["PendingApplyCount"]!;
+        alertCount = (int)ViewData["AlertCount"]!;
+        enabledWeightCount = (int)ViewData["EnabledWeightCount"]!;
+        recentOrders = ViewData["RecentOrders"] as List<(Guid Id, string Code, int CabinetGroupId, ApplyOrderState State, DateTime CreatedAt)>
+            ?? new List<(Guid Id, string Code, int CabinetGroupId, ApplyOrderState State, DateTime CreatedAt)>();
+    }
+    else
+    {
+        cabinetGroupCount = await DbContext.CabinetGroups.CountAsync();
+        cabinetCount = await DbContext.Cabinets.CountAsync();
+        weightCount = await DbContext.Weights.CountAsync();
+        goodsCount = await DbContext.Goods.CountAsync();
+        pendingApplyCount = await DbContext.ApplyOrders.CountAsync(a => a.State == ApplyOrderState.Pending);
+        alertCount = await DbContext.MonitoringItems.CountAsync(m => m.Severity != Severity.Normal);
+        enabledWeightCount = await DbContext.Weights.CountAsync(w => w.State);
+        recentOrders = (await DbContext.ApplyOrders
+                .OrderByDescending(a => a.CreatedAt)
+                .Take(5)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.Code,
+                    a.CabinetGroupId,
+                    a.State,
+                    a.CreatedAt
+                })
+                .ToListAsync())
+            .Select(a => (a.Id, a.Code, a.CabinetGroupId, a.State, a.CreatedAt))
+            .ToList();
+    }
 }
 
 <div class="page-header">
@@ -204,12 +249,6 @@
                 <a href="/Apply" class="btn btn-sm btn-outline-primary">查看全部</a>
             </div>
             <div class="card-body p-0">
-                @{
-                    var recentOrders = await DbContext.ApplyOrders
-                        .OrderByDescending(a => a.CreatedAt)
-                        .Take(5)
-                        .ToListAsync();
-                }
                 @if (recentOrders.Any())
                 {
                     <div class="table-responsive">

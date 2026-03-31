@@ -6,7 +6,39 @@
     'use strict';
 
     var THEME_KEY = 'lowvalue-theme';
-    var SIDEBAR_KEY = 'lowvalue-sidebar';
+    var SIDEBAR_COOKIE_NAME = 'lvc_sidebar_desktop';
+    var SIDEBAR_STATE_EXPANDED = 'expanded';
+    var SIDEBAR_STATE_COLLAPSED = 'collapsed';
+    var SIDEBAR_MOBILE_OPEN = 'open';
+    var SIDEBAR_MOBILE_CLOSED = 'closed';
+
+    function matchesSelector(element, selector) {
+        if (!element || element.nodeType !== 1) {
+            return false;
+        }
+
+        var matcher = element.matches
+            || element.msMatchesSelector
+            || element.webkitMatchesSelector;
+
+        if (!matcher) {
+            return false;
+        }
+
+        return matcher.call(element, selector);
+    }
+
+    function findClosest(element, selector) {
+        var current = element;
+        while (current && current !== document) {
+            if (matchesSelector(current, selector)) {
+                return current;
+            }
+            current = current.parentElement;
+        }
+
+        return null;
+    }
 
     /**
      * 获取存储的主题
@@ -45,23 +77,74 @@
         var icon = document.getElementById('theme-icon');
         if (icon) {
             icon.className = 'material-symbols-outlined';
-            if (theme === 'dark') {
-                icon.textContent = 'light_mode';
-            } else {
-                icon.textContent = 'dark_mode';
-            }
+            icon.textContent = theme === 'dark' ? 'light_mode' : 'dark_mode';
         }
+    }
+
+    /**
+     * 判断当前是否处于全屏状态
+     */
+    function isFullscreenActive() {
+        return !!document.fullscreenElement;
+    }
+
+    /**
+     * 同步全屏按钮状态
+     */
+    function updateFullscreenButton() {
+        var button = document.getElementById('fullscreen-toggle');
+        var icon = document.getElementById('fullscreen-icon');
+        var isActive = isFullscreenActive();
+        var title = isActive ? '退出全屏' : '进入全屏';
+
+        if (button) {
+            button.setAttribute('title', title);
+            button.setAttribute('aria-label', title);
+            button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        }
+
+        if (icon) {
+            icon.textContent = isActive ? 'fullscreen_exit' : 'fullscreen';
+        }
+    }
+
+    /**
+     * 切换全屏
+     */
+    function toggleFullscreen() {
+        var root = document.documentElement;
+        var action;
+
+        if (isFullscreenActive()) {
+            if (!document.exitFullscreen) {
+                return;
+            }
+            action = document.exitFullscreen();
+        } else {
+            if (!root.requestFullscreen) {
+                return;
+            }
+            action = root.requestFullscreen();
+        }
+
+        if (action && typeof action.then === 'function') {
+            action
+                .then(updateFullscreenButton)
+                .catch(function (error) {
+                    console.error('切换全屏失败', error);
+                    updateFullscreenButton();
+                });
+            return;
+        }
+
+        updateFullscreenButton();
     }
 
     /**
      * 切换主题
      */
     function toggleTheme() {
-        var currentTheme = document.documentElement.getAttribute('data-theme');
-        if (!currentTheme) {
-            currentTheme = 'light';
-        }
-
+        var currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
         var newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         applyTheme(newTheme);
         setStoredTheme(newTheme);
@@ -71,10 +154,8 @@
      * 检查系统主题偏好
      */
     function getSystemTheme() {
-        if (window.matchMedia) {
-            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                return 'dark';
-            }
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            return 'dark';
         }
         return 'light';
     }
@@ -83,120 +164,116 @@
      * 初始化主题
      */
     function initTheme() {
-        var storedTheme = getStoredTheme();
-        var theme;
-
-        if (storedTheme) {
-            theme = storedTheme;
-        } else {
-            theme = getSystemTheme();
-        }
-
+        var theme = getStoredTheme() || getSystemTheme();
         applyTheme(theme);
     }
 
     // ========================================
-    // 侧边栏折叠功能
+    // 侧边栏状态管理
     // ========================================
 
-    /**
-     * 获取侧边栏折叠状态
-     */
-    function getSidebarState() {
+    function normalizeDesktopSidebarState(state) {
+        return state === SIDEBAR_STATE_COLLAPSED
+            ? SIDEBAR_STATE_COLLAPSED
+            : SIDEBAR_STATE_EXPANDED;
+    }
+
+    function getDesktopSidebarState() {
+        return normalizeDesktopSidebarState(
+            document.documentElement.getAttribute('data-sidebar-desktop'));
+    }
+
+    function applyDesktopSidebarState(state) {
+        document.documentElement.setAttribute(
+            'data-sidebar-desktop',
+            normalizeDesktopSidebarState(state));
+        updateSidebarToggle();
+    }
+
+    function persistDesktopSidebarState(state) {
+        var normalizedState = normalizeDesktopSidebarState(state);
+        var cookie = SIDEBAR_COOKIE_NAME
+            + '=' + encodeURIComponent(normalizedState)
+            + '; path=/; max-age=31536000; samesite=lax';
+
+        if (window.location && window.location.protocol === 'https:') {
+            cookie += '; secure';
+        }
+
         try {
-            return localStorage.getItem(SIDEBAR_KEY) === 'collapsed';
+            document.cookie = cookie;
         } catch (e) {
-            return false;
+            // 忽略写入错误
         }
     }
 
-    /**
-     * 保存侧边栏状态
-     */
-    function setSidebarState(collapsed) {
-        try {
-            localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'expanded');
-        } catch (e) {
-            // 忽略存储错误
-        }
+    function getMobileSidebarState() {
+        return document.documentElement.getAttribute('data-sidebar-mobile') === SIDEBAR_MOBILE_OPEN
+            ? SIDEBAR_MOBILE_OPEN
+            : SIDEBAR_MOBILE_CLOSED;
     }
 
-    /**
-     * 判断是否为移动端视口
-     */
+    function setMobileSidebarState(state) {
+        document.documentElement.setAttribute(
+            'data-sidebar-mobile',
+            state === SIDEBAR_MOBILE_OPEN ? SIDEBAR_MOBILE_OPEN : SIDEBAR_MOBILE_CLOSED);
+    }
+
     function isMobileViewport() {
         return window.innerWidth < 992;
     }
 
-    /**
-     * 关闭移动端侧边栏
-     */
-    function closeMobileSidebar() {
-        var sidebar = document.querySelector('.sidebar');
-        var overlay = document.getElementById('sidebar-overlay');
-        if (sidebar) sidebar.classList.remove('show');
-        if (overlay) overlay.classList.remove('show');
+    function updateSidebarToggle() {
+        var sidebarToggle = document.getElementById('sidebar-toggle');
+        if (!sidebarToggle) {
+            return;
+        }
+
+        var title = getDesktopSidebarState() === SIDEBAR_STATE_COLLAPSED
+            ? '展开侧边栏'
+            : '折叠侧边栏';
+
+        sidebarToggle.setAttribute('title', title);
+        sidebarToggle.setAttribute('aria-label', title);
     }
 
-    /**
-     * 切换侧边栏
-     */
+    function closeMobileSidebar() {
+        setMobileSidebarState(SIDEBAR_MOBILE_CLOSED);
+    }
+
+    function syncResponsiveSidebarState() {
+        if (!isMobileViewport()) {
+            closeMobileSidebar();
+        }
+    }
+
     function toggleSidebar() {
-        var sidebar = document.querySelector('.sidebar');
-        var mainContent = document.querySelector('.main-content');
-        var overlay = document.getElementById('sidebar-overlay');
-
-        if (!sidebar) return;
-
         if (isMobileViewport()) {
-            // 移动端：滑出/隐藏 + 遮罩
-            var isShowing = sidebar.classList.contains('show');
-            if (isShowing) {
+            if (getMobileSidebarState() === SIDEBAR_MOBILE_OPEN) {
                 closeMobileSidebar();
             } else {
-                sidebar.classList.add('show');
-                if (overlay) overlay.classList.add('show');
+                setMobileSidebarState(SIDEBAR_MOBILE_OPEN);
             }
-        } else {
-            // 桌面端：折叠/展开
-            var isCollapsed = sidebar.classList.contains('collapsed');
-
-            if (isCollapsed) {
-                sidebar.classList.remove('collapsed');
-                if (mainContent) mainContent.classList.remove('expanded');
-                setSidebarState(false);
-            } else {
-                sidebar.classList.add('collapsed');
-                if (mainContent) mainContent.classList.add('expanded');
-                setSidebarState(true);
-            }
+            return;
         }
-    }
 
-    /**
-     * 初始化侧边栏状态
-     */
-    function initSidebar() {
-        var collapsed = getSidebarState();
-        if (collapsed) {
-            var sidebar = document.querySelector('.sidebar');
-            var mainContent = document.querySelector('.main-content');
-            if (sidebar) sidebar.classList.add('collapsed');
-            if (mainContent) mainContent.classList.add('expanded');
-        }
+        var nextState = getDesktopSidebarState() === SIDEBAR_STATE_COLLAPSED
+            ? SIDEBAR_STATE_EXPANDED
+            : SIDEBAR_STATE_COLLAPSED;
+
+        applyDesktopSidebarState(nextState);
+        persistDesktopSidebarState(nextState);
     }
 
     // ========================================
     // 按钮涟漪效果
     // ========================================
 
-    /**
-     * 创建涟漪效果
-     */
-    function createRipple(event) {
-        var button = event.currentTarget;
+    function createRipple(button, event) {
+        if (!button || !event) {
+            return;
+        }
 
-        // 移除已存在的涟漪
         var existingRipple = button.querySelector('.ripple');
         if (existingRipple) {
             existingRipple.remove();
@@ -217,49 +294,95 @@
 
         button.appendChild(ripple);
 
-        // 动画结束后移除
-        setTimeout(function () {
+        window.setTimeout(function () {
             if (ripple.parentNode) {
                 ripple.remove();
             }
         }, 600);
     }
 
-    /**
-     * 初始化涟漪效果
-     */
-    function initRipple() {
-        var buttons = document.querySelectorAll('.btn-primary, .btn-success');
-        for (var i = 0; i < buttons.length; i++) {
-            buttons[i].addEventListener('click', createRipple);
+    function handleDelegatedClicks(event) {
+        var overlay = event.target && event.target.id === 'sidebar-overlay'
+            ? event.target
+            : null;
+
+        if (overlay) {
+            closeMobileSidebar();
+            return;
+        }
+
+        var rippleButton = findClosest(event.target, '.btn-primary, .btn-success');
+        if (rippleButton) {
+            createRipple(rippleButton, event);
+        }
+
+        var actionButton = findClosest(event.target, '[data-ui-action]');
+        if (!actionButton) {
+            return;
+        }
+
+        var action = actionButton.getAttribute('data-ui-action');
+        if (action === 'toggle-theme') {
+            event.preventDefault();
+            toggleTheme();
+            return;
+        }
+
+        if (action === 'toggle-sidebar') {
+            event.preventDefault();
+            toggleSidebar();
         }
     }
 
-    // ========================================
-    // 初始化
-    // ========================================
+    function bindFullscreenButton() {
+        var button = document.getElementById('fullscreen-toggle');
+        if (!button || button.getAttribute('data-lvc-fullscreen-bound') === 'true') {
+            return;
+        }
 
-    // 立即初始化主题（防止闪烁）
+        button.setAttribute('data-lvc-fullscreen-bound', 'true');
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+            toggleFullscreen();
+        });
+    }
+
+    function syncShellState() {
+        var currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+        updateThemeIcon(currentTheme);
+        updateFullscreenButton();
+        syncResponsiveSidebarState();
+        updateSidebarToggle();
+        bindFullscreenButton();
+    }
+
     initTheme();
+    applyDesktopSidebarState(getDesktopSidebarState());
+    setMobileSidebarState(SIDEBAR_MOBILE_CLOSED);
 
-    // DOM 加载完成后初始化其他功能
+    function bindGlobalUiListeners() {
+        document.addEventListener('click', handleDelegatedClicks);
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('fullscreenerror', updateFullscreenButton);
+        window.addEventListener('resize', syncResponsiveSidebarState);
+        window.addEventListener('orientationchange', syncResponsiveSidebarState);
+    }
+
     function onDOMReady() {
-        var currentTheme = document.documentElement.getAttribute('data-theme');
-        updateThemeIcon(currentTheme || 'light');
-        initSidebar();
-        initRipple();
+        syncShellState();
 
-        // 绑定侧边栏切换按钮
-        var sidebarToggle = document.getElementById('sidebar-toggle');
-        if (sidebarToggle) {
-            sidebarToggle.addEventListener('click', toggleSidebar);
+        if (document.documentElement.getAttribute('data-lvc-ui-bound') === 'true') {
+            return;
         }
 
-        // 绑定移动端遮罩层点击关闭
-        var overlay = document.getElementById('sidebar-overlay');
-        if (overlay) {
-            overlay.addEventListener('click', closeMobileSidebar);
+        document.documentElement.setAttribute('data-lvc-ui-bound', 'true');
+
+        if (window.lvcShell && typeof window.lvcShell.runWithoutCapture === 'function') {
+            window.lvcShell.runWithoutCapture(bindGlobalUiListeners);
+            return;
         }
+
+        bindGlobalUiListeners();
     }
 
     if (document.readyState === 'loading') {
@@ -268,9 +391,13 @@
         onDOMReady();
     }
 
-    // 暴露全局函数
     window.toggleTheme = toggleTheme;
     window.setTheme = applyTheme;
+    window.toggleFullscreen = toggleFullscreen;
     window.toggleSidebar = toggleSidebar;
-
+    window.lvcUi = {
+        closeMobileSidebar: closeMobileSidebar,
+        syncShellState: syncShellState,
+        updateFullscreenButton: updateFullscreenButton
+    };
 })();

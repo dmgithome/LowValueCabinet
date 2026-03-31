@@ -11,15 +11,16 @@
         _ => null
     };
     var debugPanelEnabled = ViewData["DebugPanelEnabled"] is true;
+    var sidebarDesktopState = SidebarState.NormalizeDesktopState(ViewData["SidebarDesktopState"]?.ToString());
+    var sidebarToggleTitle = sidebarDesktopState == SidebarState.Collapsed ? "展开侧边栏" : "折叠侧边栏";
 }
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-sidebar-desktop="@sidebarDesktopState" data-sidebar-mobile="@SidebarState.MobileClosed">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - 低值货架管理系统</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LowValueCabinet.Web.styles.css" asp-append-version="true" />
@@ -112,7 +113,7 @@
         </nav>
 
         <!-- 侧边栏折叠按钮 -->
-        <button class="sidebar-toggle" id="sidebar-toggle" title="折叠侧边栏">
+        <button class="sidebar-toggle" id="sidebar-toggle" title="@sidebarToggleTitle" aria-label="@sidebarToggleTitle">
             <span class="material-symbols-outlined">chevron_left</span>
         </button>
     </aside>
@@ -121,7 +122,7 @@
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
     <!-- 主内容区 -->
-    <div class="main-content">
+    <div class="main-content" id="main-content">
         <!-- 顶部导航栏 -->
         <header class="top-navbar">
             <nav aria-label="breadcrumb">
@@ -138,16 +139,22 @@
                 </ol>
             </nav>
             <div class="navbar-actions">
-                <button class="btn-icon" title="切换主题" onclick="toggleTheme()">
+                <button class="btn-icon" type="button" title="切换主题" data-ui-action="toggle-theme">
                     <span id="theme-icon" class="material-symbols-outlined">dark_mode</span>
                 </button>
-                <button class="btn-icon" title="刷新" onclick="location.reload()">
+                <button class="btn-icon" id="page-refresh" type="button" title="刷新" data-ui-action="refresh-page">
                     <span class="material-symbols-outlined">refresh</span>
                 </button>
-                <button class="btn-icon" title="全屏" onclick="toggleFullscreen()">
-                    <span class="material-symbols-outlined">fullscreen</span>
+                <button class="btn-icon"
+                        id="fullscreen-toggle"
+                        type="button"
+                        title="进入全屏"
+                        aria-label="进入全屏"
+                        aria-pressed="false"
+                        data-ui-action="toggle-fullscreen">
+                    <span id="fullscreen-icon" class="material-symbols-outlined">fullscreen</span>
                 </button>
-                <button class="btn-icon d-lg-none" onclick="toggleSidebar()">
+                <button class="btn-icon d-lg-none" type="button" data-ui-action="toggle-sidebar">
                     <span class="material-symbols-outlined">menu</span>
                 </button>
             </div>
@@ -177,43 +184,9 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script>
-        // 切换全屏
-        function toggleFullscreen() {
-            if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen();
-            } else {
-                document.exitFullscreen();
-            }
-        }
-
-        // 子菜单切换
-        document.querySelectorAll('.nav-item.has-submenu > .nav-link').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                this.parentElement.classList.toggle('open');
-                this.nextElementSibling.classList.toggle('show');
-            });
-        });
-
-        // 表格横向滚动提示
-        document.querySelectorAll('.table-responsive').forEach(function(el) {
-            function checkScroll() {
-                if (el.scrollWidth > el.clientWidth) {
-                    el.classList.add('is-scrollable');
-                    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 2) {
-                        el.classList.add('scrolled-end');
-                    } else {
-                        el.classList.remove('scrolled-end');
-                    }
-                } else {
-                    el.classList.remove('is-scrollable');
-                }
-            }
-            el.addEventListener('scroll', checkScroll);
-            checkScroll();
-        });
-    </script>
-    @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/app-shell.js" asp-append-version="true"></script>
+    <div id="lvc-page-scripts" hidden aria-hidden="true">
+        @await RenderSectionAsync("Scripts", required: false)
+    </div>
 </body>
 </html>
